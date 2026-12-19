@@ -31,3 +31,18 @@
 | Ведомость мебели `product-library.csv`, 33 колонки, CRLF, UTF-8 без BOM | «чертежи → Ведомость мебели» или `GET /api/ffe.csv` | вход для `/as:product-research`, `/as:ffe-spec-book`, `/as:master-schedule`. Бренды, артикулы и цены пустые: мы их не выдумываем, их заполняет подбор |
 
 Тесты: `packages/core/test/exports.test.ts`.
+
+## Прогон floorplan-to-3d-house на демо-квартире (19.12.2026)
+
+Конвертер `scripts/export-floorplan.ts <project.json> <каталог>` собирает `layout.json`, `project.json`, `site.json` для плагина (тесты в `floorplan-export.test.ts`). Дальше скрипты плагина из `C:\Projects\tools\floorplan-to-3d-house\...\scripts\cloud` (нужны `PYTHONUTF8=1` и `pip install ezdxf pdfplumber numpy opencv-python pillow`):
+
+```
+python validate_layout.py project.json site3d/layout.json --md qa.md
+python plan2d_simple.py site3d/layout.json site3d/site.json export/plan_v1.png
+python build_page.py project.json          # 3D-страница site3d/page.html (открывать по http, не file://)
+PROJECT_JSON=project.json python sun_report.py export/sun
+```
+
+Результаты лежат в [docs/floorplan-run/](floorplan-run/): 2D-план на утверждение, QA, солнечный отчёт.
+
+Допущения (плагин сделан для домов на участке, а у нас квартира): ориентация «север вверху листа» и широта 55,75° взяты по умолчанию, реальных нет; участок и рельеф заменены плоской заглушкой; плоская крыша; дубли проёмов (дверь + проём в одном месте) в конвертере отбрасываются. GLB, фасады и рендеры не получены: нужны Node + Playwright + Chromium (скачивание), видео нужен Blender.
