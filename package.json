@@ -1,0 +1,11 @@
+{
+  "name": "remont-planner-ai",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}
