@@ -1,6 +1,6 @@
 import { mount3d, type View3D } from "./view3d.js";
 import {
-  routeCircuit, routePipes, FIXTURES, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
+  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, WALL_TYPES, inferKind, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
   rectCorners, snapPoint, DEVICE_INFO, frameText, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
 } from "@rpai/core";
 
@@ -33,6 +33,7 @@ let project: Project | null = null;
 let tool: Tool = "select";
 let mode3d = false;
 let v3d: View3D | null = null;
+(window as unknown as { __goto: (...a: number[]) => void }).__goto = (...a) => (v3d?.goto as (...x: number[]) => void)(...a);
 const st3 = { opacity: 1, heights: true, cables: true, furniture: true, pipes: true };
 let view = "finish";
 const st = { grid: true, snap: true, thickness: 100, stage: "rough", openW: 900, winW: 1500, item: Object.keys(ITEMS)[0]!, fixture: "toilet", underlayOpacity: 0.5, showUnder: true };
@@ -427,8 +428,8 @@ const FIELDS: Record<string, [string, string][]> = {
 function panel() {
   const s = $("#side");
   if (!project) { s.textContent = "нет связи с сервером"; return; }
-  let h = `<h4>Проект: ${project.name}</h4><div>Комнат: ${project.rooms.length}</div>`
-    + project.rooms.map((r) => `<div>· ${r.name}${r.outline ? ` — ${(polygonArea(r.outline) / 1e6).toFixed(2)} м²` : ""}</div>`).join("");
+  let h = `<h4>Проект: ${project.name}</h4><div>Комнат: ${project.rooms.length} (клик по комнате — пол и обои)</div>`
+    + project.rooms.map((r) => `<div class="rm" data-room="${r.id}" style="cursor:pointer;${sel?.c === "rooms" && sel.id === r.id ? "background:#ffe8a3" : ""}" title="Клик — материалы комнаты (пол, обои, цвет)">· ${r.name}${r.outline ? ` — ${(polygonArea(r.outline) / 1e6).toFixed(2)} м²` : ""}</div>`).join("");
   const e = sel && el(sel.c, sel.id);
   if (sel && e) {
     h += `<h4>${sel.c} / ${sel.id}</h4>`;
@@ -439,7 +440,8 @@ function panel() {
     }
     if (sel.c === "devices") h += `<div>Высота: <input data-f="z" value="${e.host.z ?? ""}" style="width:70px"> мм (${e.type})</div>`;
     for (const [k, lbl] of FIELDS[sel.c] ?? []) h += `<div><label>${lbl}: <input data-f="${k}" value="${e[k] ?? ""}" style="width:110px"></label></div>`;
-    h += `<p><button id="del">Удалить</button></p>`;
+    h += materialBlock(sel.c, e);
+    if (sel.c !== "rooms") h += `<p><button id="del">Удалить</button></p>`;
   }
   h += `<h4>Условные обозначения</h4>` + Object.values(DEVICE_INFO).map((i) => `<div title="${i.about}"><b>${i.abbr}</b> — ${i.name}</div>`).join("");
   s.innerHTML = h;
@@ -450,6 +452,36 @@ function panel() {
     void send([{ op: "update", collection: sel.c as never, id: sel.id, patch }], "свойства");
   }));
   const d = s.querySelector<HTMLButtonElement>("#del"); if (d) d.onclick = del;
+  s.querySelectorAll<HTMLElement>("[data-room]").forEach((n) => (n.onclick = () => { sel = { c: "rooms", id: n.dataset.room! }; panel(); drawOver(); }));
+  s.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-m]").forEach((i) => (i.onchange = () => {
+    if (!sel) return; const k = i.dataset.m!;
+    void send([{ op: "update", collection: sel.c as never, id: sel.id, patch: { [k]: i.value } }], "материал");
+  }));
+  s.querySelectorAll<HTMLInputElement>("[data-up]").forEach((i) => (i.onchange = async () => {
+    const f = i.files?.[0]; if (!f || !sel || !project) return;
+    const data = await shrinkImage(f, 1024), id = nid("t", project.textures), field = i.dataset.up!, c = sel.c, eid = sel.id;
+    const patch: Record<string, string> = { [field]: id };
+    const typeField = field === "floorTexture" ? "floorType" : field === "wallTexture" ? "wallType" : null; if (typeField) patch[typeField] = "custom";
+    void send([{ op: "add", collection: "textures", element: { id, name: f.name, data } as never }, { op: "update", collection: c as never, id: eid, patch }], `текстура ${f.name}`);
+  }));
+}
+const KINDS: Record<string, string> = { bed: "Кровать", sofa: "Диван", table: "Стол", desk: "Письменный стол", side_table: "Журнальный столик", nightstand: "Тумба", wardrobe: "Шкаф", kitchen_base: "Кухня, низ", wall_cabinet: "Кухня, верх / навесной", fridge: "Холодильник", oven: "Духовка", microwave: "СВЧ", hood: "Вытяжка", tv: "Телевизор", tv_stand: "ТВ-тумба", mirror: "Зеркало", pouf: "Пуф", washer: "Стиральная машина", box: "Простой ящик" };
+function shrinkImage(f: File, max: number): Promise<string> {
+  return new Promise((res, rej) => {
+    const img = new Image(); const u = URL.createObjectURL(f);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", 0.85)); };
+    img.onerror = () => rej(new Error("не картинка")); img.src = u;
+  });
+}
+function opts(m: Record<string, string>, cur: string) { return Object.entries(m).map(([k, v]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${v}</option>`).join(""); }
+function materialBlock(c: string, e: any): string {
+  const color = (k: string, def: string, lbl: string) => `<div><label>${lbl}: <input type="color" data-m="${k}" value="${e[k] ?? def}"></label></div>`;
+  const upl = (k: string, lbl: string) => `<div><label>${lbl}: <input type="file" accept="image/*" data-up="${k}" style="width:150px"></label>${e[k] ? " ✓ загружена" : ""}</div>`;
+  if (c === "rooms") return `<h4>Материалы 3D</h4>
+    <div><b>Пол</b></div><div><select data-m="floorType">${opts(FLOOR_TYPES, e.floorType ?? "laminate")}</select></div>${color("floorColor", "#c8a27a", "Цвет пола")}${upl("floorTexture", "Своя текстура пола")}
+    <div style="margin-top:6px"><b>Стены</b></div><div><select data-m="wallType">${opts(WALL_TYPES, e.wallType ?? "paint")}</select></div>${color("wallColor", "#ece8df", "Цвет стен/обоев")}${upl("wallTexture", "Свои обои/текстура стен")}`;
+  if (c === "items") return `<h4>Вид и цвет в 3D</h4><div><select data-m="kind">${opts(KINDS, e.kind ?? inferKind(e.name, e.z, e.h))}</select></div>${color("color", "#cccccc", "Цвет")}${upl("texture", "Своя текстура (ткань, дерево)")}`;
+  return "";
 }
 
 bar(); updateHint(); applyCam();

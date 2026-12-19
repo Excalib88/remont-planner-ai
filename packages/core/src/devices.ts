@@ -53,3 +53,33 @@ export const PIPE_NAME: Record<string, string> = { cold: "Холодная во�
 export function deviceDiscipline(type: string): Discipline {
   return FIXTURES[type]?.discipline ?? "electric";
 }
+
+/** Вид предмета по названию и положению: определяет, какая 3D-модель рисуется. */
+export function inferKind(name: string, z = 0, h = 0): string {
+  const n = name.toLowerCase();
+  if (/кроват/.test(n)) return "bed";
+  if (/диван/.test(n)) return "sofa";
+  if (/тв-тумба/.test(n)) return "tv_stand";
+  if (/^тв|телевиз/.test(n)) return "tv";
+  if (/холодил/.test(n)) return "fridge";
+  if (/вытяж/.test(n)) return "hood";
+  if (/духов/.test(n)) return "oven";
+  if (/свч|микроволн/.test(n)) return "microwave";
+  if (/верхни|антресол/.test(n)) return "wall_cabinet";
+  if (/варочн|рабоч|ящик|б-\d|кухн|мойк|пмм/.test(n)) return z >= 1200 ? "wall_cabinet" : "kitchen_base";
+  if (/шкаф|гардероб/.test(n)) return "wardrobe";
+  if (/г-стол|письм|рабочий стол/.test(n)) return "desk";
+  if (/столик|журнальн/.test(n)) return "side_table";
+  if (/стол/.test(n)) return "table";
+  if (/тумб/.test(n)) return "nightstand";
+  if (/зеркал/.test(n)) return "mirror";
+  if (/качел/.test(n)) return "swing";
+  if (/шв\.|шведск/.test(n)) return "ladder";
+  if (/шахт/.test(n)) return "shaft";
+  if (/стир/.test(n)) return "washer";
+  if (!n.trim()) return "pouf";
+  return h > 0 && z >= 1200 ? "wall_cabinet" : "box";
+}
+
+export const FLOOR_TYPES: Record<string, string> = { wood: "Паркет/доска", laminate: "Ламинат", tile: "Плитка", carpet: "Ковролин", concrete: "Бетон/наливной", custom: "Своя текстура" };
+export const WALL_TYPES: Record<string, string> = { paint: "Краска", plaster: "Штукатурка", wallpaper: "Обои (полоса)", tile: "Плитка", custom: "Своя текстура" };

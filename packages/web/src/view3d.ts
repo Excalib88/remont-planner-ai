@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { DEVICE_INFO, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
+import { buildModel, buildDevice } from "./models3d.js";
+import { floorTexture, wallTexture, userTexture } from "./textures.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { DEVICE_INFO, inferKind, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
 
 const DEV_COLOR: Record<string, number> = {
   socket: 0xcc0000, socket2: 0xcc0000, switch: 0x0066cc, passthrough: 0x0066cc, tv: 0x880088, lan: 0x880088,
@@ -8,13 +11,16 @@ const DEV_COLOR: Record<string, number> = {
 };
 const CIRCUIT_COLORS = [0xe6194b, 0x3cb44b, 0x4363d8, 0xf58231, 0x911eb4, 0x008080, 0x9a6324, 0x800000, 0x808000, 0x000075];
 
-export interface View3D { syncBtn(): void; fly(on?: boolean): boolean; isFlying(): boolean; move(forward: number, right: number, fast?: boolean): void; zoom(k: number): void; turn(deg: number): void; top(): void; home(): void; update(p: Project): void; resize(): void; setOpts(o: Partial<Opts>): void; el: HTMLCanvasElement }
+export interface View3D { syncBtn(): void; fly(on?: boolean): boolean; isFlying(): boolean; move(forward: number, right: number, fast?: boolean): void; zoom(k: number): void; turn(deg: number): void; top(): void; home(): void; goto(x: number, y: number, z: number, tx: number, ty: number, tz: number): void; update(p: Project): void; resize(): void; setOpts(o: Partial<Opts>): void; el: HTMLCanvasElement }
 interface Opts { wallsOpacity: number; heights: boolean; cables: boolean; furniture: boolean; pipes: boolean }
 
 /** Проект (мм, Y вниз, Z вверх) → three (X, Y=вверх, Z=вниз по плану), единицы — метры. */
 const M = 0.001;
+const KIND_COLOR: Record<string, string> = { bed: "#a9bdd1", sofa: "#8fa6bd", wardrobe: "#e9e4da", kitchen_base: "#f3f1ec", wall_cabinet: "#f3f1ec", table: "#b58a5b", desk: "#b58a5b", side_table: "#c9a275", nightstand: "#d8c3a5", tv_stand: "#8a6a4a", pouf: "#c47a5a", swing: "#7aa37a", ladder: "#c9a275" };
 export function mount3d(host: HTMLElement): View3D {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
   host.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf2f2f2);
@@ -22,8 +28,9 @@ export function mount3d(host: HTMLElement): View3D {
   camera.position.set(6, 14, 22);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(4, 0, 6);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 1.1));
-  const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(10, 20, 5); scene.add(sun);
+  { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; }
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9488, 0.7));
+  const sun = new THREE.DirectionalLight(0xfff3e0, 1.6); sun.position.set(10, 20, 5); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun, sun.target);
   const root = new THREE.Group(); scene.add(root);
   const opts: Opts = { wallsOpacity: 1, heights: true, cables: true, furniture: true, pipes: true };
   let last: Project | null = null;
@@ -53,46 +60,121 @@ export function mount3d(host: HTMLElement): View3D {
   function build() {
     root.clear();
     const p = last; if (!p) return;
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0xd9d4c9, transparent: opts.wallsOpacity < 1, opacity: opts.wallsOpacity });
-    const glass = new THREE.MeshLambertMaterial({ color: 0x9cd0ff, transparent: true, opacity: 0.45 });
+    const S = (color: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
+    const wallMat = S(0xe9e5dc, { transparent: opts.wallsOpacity < 1, opacity: opts.wallsOpacity });
+    const glass = S(0xaad4f5, { transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1 });
+    const tex = (id?: string) => { const t = id ? p.textures.find((x) => x.id === id) : undefined; return t ? userTexture(t.data) : null; };
+    const bb = { minX: 1e9, minY: 1e9, maxX: -1e9, maxY: -1e9 };
+    for (const w of p.walls) for (const q of [w.a, w.b]) { bb.minX = Math.min(bb.minX, q.x); bb.maxX = Math.max(bb.maxX, q.x); bb.minY = Math.min(bb.minY, q.y); bb.maxY = Math.max(bb.maxY, q.y); }
+    if (bb.minX < 1e8) {
+      const cx = ((bb.minX + bb.maxX) / 2) * M, cz = ((bb.minY + bb.maxY) / 2) * M, half = Math.max(bb.maxX - bb.minX, bb.maxY - bb.minY) * M * 0.75 + 2;
+      sun.position.set(cx + half * 0.6, half * 1.4, cz + half * 0.4); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld();
+      const sc = sun.shadow.camera; sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = half * 4; sc.updateProjectionMatrix();
+    }
     for (const r of p.rooms) {
       if (!r.outline) continue;
       const shape = new THREE.Shape(r.outline.map((q) => new THREE.Vector2(q.x * M, q.y * M)));
       const g = new THREE.ShapeGeometry(shape); g.rotateX(Math.PI / 2); // (x,y)->(x,0,y)
-      { const fm = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xc9a27e, side: THREE.DoubleSide })); fm.userData.floor = true; root.add(tag(fm, r.name)); }
+      {
+        const type = r.floorType ?? (/ванн|санузел|туалет|wc/i.test(r.name) ? "tile" : "laminate");
+        const col = r.floorColor ?? (type === "tile" ? "#d9dde0" : type === "carpet" ? "#9b9187" : type === "concrete" ? "#9a9a98" : "#c8a27a");
+        const map = type === "custom" ? tex(r.floorTexture) : floorTexture(type, col);
+        const fm = new THREE.Mesh(g, S(map ? 0xffffff : col, { map, roughness: type === "tile" ? 0.25 : 0.55, side: THREE.DoubleSide }));
+        fm.receiveShadow = true; fm.userData.floor = true; root.add(tag(fm, `${r.name}: пол`));
+      }
+      { // обшивка стен комнаты: цвет, обои, плитка — с вырезами под окна и двери
+        const wtype = r.wallType ?? "paint", wcol = r.wallColor ?? "#ece8df", map = wtype === "custom" ? tex(r.wallTexture) : wallTexture(wtype, wcol);
+        const H = Math.max(...r.walls.map((id) => p.walls.find((w) => w.id === id)?.height ?? 2700), 2400);
+        const o = r.outline, area = o.reduce((s2, q, i) => s2 + (q.x * o[(i + 1) % o.length]!.y - o[(i + 1) % o.length]!.x * q.y), 0);
+        const mat = S(map ? 0xffffff : wcol, { map, roughness: wtype === "tile" ? 0.2 : 0.92, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+        for (let i = 0; i < o.length; i++) {
+          const a = o[i]!, b2 = o[(i + 1) % o.length]!, L = Math.hypot(b2.x - a.x, b2.y - a.y); if (L < 150) continue;
+          const dx = (b2.x - a.x) / L, dy = (b2.y - a.y) / L, nx = area > 0 ? dy : -dy, ny = area > 0 ? -dx : dx; // внутрь
+          const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(L * M, 0), new THREE.Vector2(L * M, H * M), new THREE.Vector2(0, H * M)]);
+          const cuts: [number, number][] = [];
+          for (const op of p.openings) {
+            const w = p.walls.find((x) => x.id === op.wall); if (!w) continue;
+            const wl = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y), wx = (w.b.x - w.a.x) / wl, wy = (w.b.y - w.a.y) / wl;
+            const t0 = (w.a.x + wx * op.offset - a.x) * dx + (w.a.y + wy * op.offset - a.y) * dy, t1 = t0 + (wx * dx + wy * dy) * op.width;
+            const perp = Math.abs((w.a.x + wx * (op.offset + op.width / 2) - a.x) * -dy + (w.a.y + wy * (op.offset + op.width / 2) - a.y) * dx);
+            if (perp > w.thickness / 2 + 60) continue;
+            const lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(L, Math.max(t0, t1)); if (hi - lo < 50) continue;
+            const z0 = op.kind === "passage" || op.kind === "door" ? 0 : op.sill; if (op.kind === "passage" || op.kind === "door") cuts.push([lo, hi]);
+            const hole = new THREE.Path([new THREE.Vector2(lo * M, Math.max(0.001, z0 * M)), new THREE.Vector2(hi * M, Math.max(0.001, z0 * M)), new THREE.Vector2(hi * M, Math.min(H, op.sill + op.height) * M), new THREE.Vector2(lo * M, Math.min(H, op.sill + op.height) * M)]);
+            sh.holes.push(hole);
+          }
+          const g2 = new THREE.ShapeGeometry(sh);
+          const mesh = new THREE.Mesh(g2, mat); mesh.receiveShadow = true;
+          // локально: X вдоль ребра, Y вверх; перенос в мир
+          mesh.rotation.y = -Math.atan2(dy, dx); mesh.position.copy(P(a.x + nx * 3, a.y + ny * 3, 0));
+          root.add(tag(mesh, `${r.name}: стены`));
+          // плинтус
+          const base = S(0xf4f2ec, { roughness: 0.5 }); let cur = 0;
+          for (const [lo, hi] of [...cuts].sort((x, y) => x[0] - y[0]).concat([[L, L]])) { if (lo - cur > 60) { const bx = new THREE.Mesh(new THREE.BoxGeometry((lo - cur) * M, 0.08, 0.012), base); bx.castShadow = bx.receiveShadow = true; bx.position.copy(P(a.x + dx * (cur + lo) / 2 + nx * 8, a.y + dy * (cur + lo) / 2 + ny * 8, 40)); bx.rotation.y = -Math.atan2(dy, dx); root.add(bx); } cur = Math.max(cur, hi); }
+        }
+      }
     }
     for (const w of p.walls) {
       for (const b of wallBoxes(p, w)) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.len * M, b.h * M, b.thick * M), wallMat);
-        m.position.copy(P(b.x, b.y, b.z0 + b.h / 2)); m.rotation.y = -b.rot;
+        m.position.copy(P(b.x, b.y, b.z0 + b.h / 2)); m.rotation.y = -b.rot; m.castShadow = m.receiveShadow = true;
         root.add(tag(m, `стена ${w.id} · ${w.thickness} мм`));
       }
     }
     for (const o of p.openings) {
       const w = p.walls.find((x) => x.id === o.wall); if (!w) continue;
       const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y), dx = (w.b.x - w.a.x) / L, dy = (w.b.y - w.a.y) / L, c = o.offset + o.width / 2;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(o.width * M, o.height * M, (o.kind === "window" ? 40 : 40) * M), o.kind === "window" ? glass : new THREE.MeshLambertMaterial({ color: o.kind === "door" ? 0x8b6b4a : 0xffffff, transparent: o.kind === "passage", opacity: o.kind === "passage" ? 0 : 1 }));
+      const m = new THREE.Group();
+      const fr = S(o.kind === "window" ? 0xf5f5f2 : 0xf0ece4, { roughness: 0.4 }), W2 = o.width * M, H2 = o.height * M, T = Math.max(0.05, (w.thickness + 20) * M), f = 0.06;
+      const part = (x: number, y: number, z: number, sx: number, sy: number, sz: number, mt: THREE.Material) => { const q = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mt); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; m.add(q); };
+      if (o.kind !== "passage") {
+        part(-W2 / 2 + f / 2, 0, 0, f, H2, T, fr); part(W2 / 2 - f / 2, 0, 0, f, H2, T, fr); part(0, H2 / 2 - f / 2, 0, W2, f, T, fr);
+        if (o.kind === "window") { part(0, -H2 / 2 + f / 2, 0, W2, f, T, fr); part(0, 0, 0, 0.04, H2 - f * 2, 0.04, fr); part(0, -H2 / 2 - 0.02, T / 2 + 0.06, W2 + 0.1, 0.04, 0.2, fr); part(0, 0, 0, W2 - f * 2, H2 - f * 2, 0.012, glass); }
+        else { part(0, -f / 2, 0, W2 - f * 2, H2 - f, 0.04, S(o.kind === "door" ? 0xb98d63 : 0xffffff, { roughness: 0.55 })); part(W2 / 2 - 0.12, -f / 2, 0.04, 0.03, 0.12, 0.05, S(0xc0c4c8, { metalness: 0.9, roughness: 0.25 })); }
+      }
       m.position.copy(P(w.a.x + dx * c, w.a.y + dy * c, o.sill + o.height / 2)); m.rotation.y = -Math.atan2(dy, dx);
       if (o.kind !== "passage") root.add(tag(m, `${o.kind === "window" ? "окно" : "дверь"} ${o.width}×${o.height}, подоконник ${o.sill}`));
     }
+    const nearestWallDir = (x: number, y: number) => { // направление «от ближайшей стены» в плане
+      let best = 1e12, dir = { x: 0, y: 1 };
+      for (const w of p.walls) {
+        const vx = w.b.x - w.a.x, vy = w.b.y - w.a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((x - w.a.x) * vx + (y - w.a.y) * vy) / l2));
+        const cx = w.a.x + vx * t, cy = w.a.y + vy * t, d2 = (x - cx) ** 2 + (y - cy) ** 2;
+        if (d2 < best) { best = d2; const l = Math.sqrt(d2) || 1; dir = { x: (x - cx) / l, y: (y - cy) / l }; }
+      }
+      return dir;
+    };
     if (opts.furniture) for (const it of p.items) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(it.w * M, it.h * M, it.d * M), new THREE.MeshLambertMaterial({ color: it.color ?? "#cccccc" }));
-      m.position.copy(P(it.pos.x, it.pos.y, it.z + it.h / 2)); m.rotation.y = -((it.rot ?? 0) * Math.PI) / 180;
-      root.add(tag(m, `${it.name} ${it.w}×${it.d}×${it.h}, низ ${it.z}`));
+      const kind = it.kind ?? inferKind(it.name, it.z, it.h);
+      const col = it.color ?? KIND_COLOR[kind] ?? "#cfcfcf";
+      const bed = kind === "bed", swap = bed && it.w > it.d;
+      const mdl = buildModel(kind, (swap ? it.d : it.w) * M, (swap ? it.w : it.d) * M, it.h * M, col);
+      let th = ((it.rot ?? 0) + (swap ? 90 : 0)) * Math.PI / 180;
+      const n = nearestWallDir(it.pos.x, it.pos.y); let bk = 0, bd = -2;
+      for (let k = 0; k < 4; k++) { const a2 = th + (k * Math.PI) / 2, dp = -Math.sin(a2) * n.x + Math.cos(a2) * n.y; if (dp > bd + 1e-6) { bd = dp; bk = k; } }
+      th += (bk * Math.PI) / 2;
+      const tx = tex(it.texture); if (tx) mdl.traverse((o) => { const mm = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm && "map" in mm && mm.color) { mm.map = tx; mm.color.set(0xffffff); mm.needsUpdate = true; } });
+      mdl.position.copy(P(it.pos.x, it.pos.y, it.z)); mdl.rotation.y = -th;
+      root.add(tag(mdl, `${it.name || kind} ${it.w}×${it.d}×${it.h}, низ ${it.z}`));
     }
     for (const d of p.devices) {
       const fx = FIXTURES[d.type];
       if (fx) {
         const b = fixtureBox(p, d); if (!b) continue;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(b.w * M, b.h * M, b.d * M), new THREE.MeshLambertMaterial({ color: fx.color }));
-        m.position.copy(P(b.x, b.y, b.z0 + b.h / 2)); m.rotation.y = -b.rot;
+        const m = buildModel(d.type, b.w * M, b.d * M, b.h * M, fx.color);
+        m.position.copy(P(b.x, b.y, b.z0)); m.rotation.y = -b.rot;
         root.add(tag(m, `${fx.name}${d.label ? ` · ${d.label}` : ""}`));
         continue;
       }
       const q = devicePos3(p, d); if (!q) continue;
-      const big = d.type === "panel";
-      const m = new THREE.Mesh(new THREE.BoxGeometry((big ? 500 : 80) * M, (big ? 700 : 80) * M, (big ? 150 : 40) * M), new THREE.MeshBasicMaterial({ color: DEV_COLOR[d.type] ?? 0x333333 }));
+      const m = buildDevice(d.type, DEV_COLOR[d.type] ?? 0x333333);
       m.position.copy(P(q.x, q.y, q.z));
+      if (!("pos" in d.host)) { const hw = p.walls.find((x) => x.id === (d.host as { wall: string }).wall); if (hw) {
+        const wl = Math.hypot(hw.b.x - hw.a.x, hw.b.y - hw.a.y), wx = (hw.b.x - hw.a.x) / wl, wy = (hw.b.y - hw.a.y) / wl;
+        const room = (d.host as { room?: string }).room ? p.rooms.find((r) => r.id === (d.host as { room?: string }).room) : p.rooms.find((r) => r.outline && r.walls.includes(hw.id));
+        let sg = 1; if (room?.outline) { const cx = room.outline.reduce((s2, k) => s2 + k.x, 0) / room.outline.length, cy = room.outline.reduce((s2, k) => s2 + k.y, 0) / room.outline.length; sg = (cx - q.x) * -wy + (cy - q.y) * wx >= 0 ? 1 : -1; }
+        const ang = Math.atan2(wy, wx) + (sg < 0 ? Math.PI : 0); m.rotation.y = -ang; m.position.add(new THREE.Vector3(-wy * sg, 0, wx * sg).multiplyScalar(hw.thickness / 2 * M + 0.001));
+      } }
       root.add(tag(m, `${DEVICE_INFO[d.type]?.name ?? d.type}${d.frame ? ` (${d.frame})` : ""} · высота ${Math.round(q.z)} мм${d.circuit ? ` · ${d.circuit}` : ""}${d.label ? ` · ${d.label}` : ""}`));
       if (opts.heights && d.type !== "light_ceiling") { const s = sprite(String(Math.round(q.z))); s.position.copy(P(q.x, q.y, q.z + 160)); root.add(s); }
     }
@@ -119,9 +201,10 @@ export function mount3d(host: HTMLElement): View3D {
     const r = renderer.domElement.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(mouse, camera);
-    const hit = ray.intersectObjects(root.children, false).find((h) => h.object.userData.tip);
+    const hits = ray.intersectObjects(root.children, true); let tipText = ""; for (const h of hits) { let o: THREE.Object3D | null = h.object; while (o && !o.userData.tip) o = o.parent; if (o) { tipText = o.userData.tip; break; } }
+    const hit = tipText ? hits[0] : undefined;
     tip.style.display = hit ? "block" : "none";
-    if (hit) { tip.textContent = hit.object.userData.tip; tip.style.left = e.clientX - r.left + 12 + "px"; tip.style.top = e.clientY - r.top + 12 + "px"; }
+    if (hit) { tip.textContent = tipText; tip.style.left = e.clientX - r.left + 12 + "px"; tip.style.top = e.clientY - r.top + 12 + "px"; }
   });
   new ResizeObserver(() => resize()).observe(host);
   const flat = () => { const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; return f.lengthSq() < 1e-6 ? new THREE.Vector3(0, 0, -1) : f.normalize(); };
@@ -141,6 +224,12 @@ export function mount3d(host: HTMLElement): View3D {
   };
   const api = {
     isFlying: () => flying,
+    /** Камера в точку плана (мм) со взглядом на цель; включает полёт. */
+    goto(x: number, y: number, z: number, tx: number, ty: number, tz: number) {
+      if (!flying) api.fly(true);
+      camera.position.copy(P(x, y, z)); const d = P(tx, ty, tz).sub(camera.position).normalize();
+      yaw = Math.atan2(d.x, -d.z); pitch = Math.asin(d.y); applyLook();
+    },
     syncBtn() { fb.style.background = flying ? "#ffd54a" : ""; },
     fly(on?: boolean) {
       const want = on ?? !flying;

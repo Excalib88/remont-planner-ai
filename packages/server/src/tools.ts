@@ -11,7 +11,7 @@ export interface ToolDef {
 
 const Pt = z.object({ x: z.number(), y: z.number() });
 const Coll = z.enum(COLLECTIONS);
-const PREFIX: Record<string, string> = { walls: "w", openings: "o", rooms: "r", items: "i", devices: "d", circuits: "c", cables: "k", pipes: "p", views: "v" };
+const PREFIX: Record<string, string> = { walls: "w", openings: "o", rooms: "r", items: "i", devices: "d", circuits: "c", cables: "k", pipes: "p", textures: "t", views: "v" };
 
 export function nextId(p: Project, collection: string): string {
   const used = new Set((p[collection as keyof Project] as { id: string }[]).map((e) => e.id));

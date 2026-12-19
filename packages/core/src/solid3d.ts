@@ -67,7 +67,7 @@ export function fixtureBox(p: Project, d: Device): { x: number; y: number; w: nu
     sign = (cx - mx) * n.x + (cy - my) * n.y >= 0 ? 1 : -1;
   }
   const off = w.thickness / 2 + f.d / 2;
-  return { x: mx + n.x * sign * off, y: my + n.y * sign * off, w: f.w, d: f.d, rot: Math.atan2(dir.y, dir.x), z0: f.z0, h: f.h };
+  return { x: mx + n.x * sign * off, y: my + n.y * sign * off, w: f.w, d: f.d, rot: Math.atan2(dir.y, dir.x) + (sign < 0 ? Math.PI : 0), z0: f.z0, h: f.h };
 }
 
 /** Точка подключения системы у прибора (на лицевой грани стены), мм. */

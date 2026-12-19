@@ -18,7 +18,7 @@ export function createProject(name: string): Project {
     name,
     units: "mm",
     levels: [{ id: "L1", name: "Этаж 1", floorZ: 0, height: 2700 }],
-    walls: [], openings: [], rooms: [], items: [], devices: [], circuits: [], cables: [], pipes: [],
+    walls: [], openings: [], rooms: [], items: [], devices: [], circuits: [], cables: [], pipes: [], textures: [],
     views: DEFAULT_VIEWS.map((v) => ({ ...v })),
   };
 }

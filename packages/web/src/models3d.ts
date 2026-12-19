@@ -1,0 +1,169 @@
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+
+/** Процедурные модели мебели и сантехники. Метры. Начало — центр основания; ширина по X, глубина по Z, высота по Y; «перед» — +Z, «зад» — −Z. */
+const mat = (color: string | number, o: { rough?: number; metal?: number; tr?: number; emissive?: number } = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.6, metalness: o.metal ?? 0, transparent: o.tr !== undefined, opacity: o.tr ?? 1, ...(o.emissive ? { emissive: new THREE.Color(color), emissiveIntensity: o.emissive } : {}) });
+
+class B {
+  g = new THREE.Group();
+  box(w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, r = 0) {
+    const geo = r > 0 ? new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)) : new THREE.BoxGeometry(w, h, d);
+    const me = new THREE.Mesh(geo, m); me.position.set(x, y + h / 2, z); me.castShadow = me.receiveShadow = true; this.g.add(me); return me;
+  }
+  cyl(rt: number, rb: number, h: number, x: number, y: number, z: number, m: THREE.Material, axis: "y" | "z" | "x" = "y", seg = 24) {
+    const me = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); me.castShadow = me.receiveShadow = true;
+    if (axis === "z") me.rotation.x = Math.PI / 2; if (axis === "x") me.rotation.z = Math.PI / 2;
+    me.position.set(x, y + (axis === "y" ? h / 2 : 0), z); this.g.add(me); return me;
+  }
+}
+
+const WHITE = () => mat("#f5f6f7", { rough: 0.25 }), STEEL = () => mat("#b9bec4", { rough: 0.3, metal: 0.8 }), DARK = () => mat("#1b1d20", { rough: 0.3, metal: 0.2 });
+const lighten = (c: string, k: number) => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
+
+function faucet(b: B, x: number, y: number, z: number) {
+  const s = STEEL(); b.cyl(0.012, 0.014, 0.16, x, y, z, s); b.cyl(0.008, 0.008, 0.12, x, y + 0.16, z + 0.05, s, "z");
+}
+
+export function buildModel(kind: string, W: number, D: number, H: number, color: string, headBack = true): THREE.Group {
+  const b = new B(), c = color;
+  switch (kind) {
+    case "bed": { // длинная сторона — вдоль Z, изголовье у −Z
+      const frame = mat(lighten(c, 0.8), { rough: 0.7 }), matt = mat("#f2efe9", { rough: 0.9 }), linen = mat(c, { rough: 0.95 }), pillow = mat("#ffffff", { rough: 0.95 });
+      const dw = W, dl = D;
+      b.box(dw, 0.22, dl, 0, 0.1, 0, frame, 0.02);
+      b.box(dw - 0.06, 0.2, dl - 0.1, 0, 0.3, 0.02, matt, 0.07);
+      b.box(dw - 0.05, 0.07, dl * 0.62, 0, 0.5, dl * 0.16, linen, 0.04);
+      b.box(dw, Math.min(1.1, H + 0.55), 0.07, 0, 0.1, -dl / 2 + 0.035, mat(lighten(c, 0.65), { rough: 0.8 }), 0.03);
+      const n = dw > 1.3 ? 2 : 1;
+      for (let i = 0; i < n; i++) b.box((dw - 0.2) / n - 0.06, 0.12, 0.4, (i - (n - 1) / 2) * (dw / n), 0.5, -dl / 2 + 0.38, pillow, 0.05);
+      break;
+    }
+    case "sofa": {
+      const fab = mat(c, { rough: 0.95 }), dark = mat(lighten(c, 0.85), { rough: 0.95 });
+      b.box(W, 0.18, D, 0, 0.08, 0, mat("#3a3a3a"), 0.02);
+      const n = W > 1.6 ? 3 : 2;
+      for (let i = 0; i < n; i++) b.box((W - 0.3) / n - 0.01, 0.2, D - 0.25, -W / 2 + 0.15 + ((W - 0.3) / n) * (i + 0.5), 0.26, 0.06, fab, 0.07);
+      b.box(W, 0.45, 0.22, 0, 0.26, -D / 2 + 0.11, dark, 0.08);
+      b.box(0.15, 0.3, D, -W / 2 + 0.075, 0.26, 0, dark, 0.07); b.box(0.15, 0.3, D, W / 2 - 0.075, 0.26, 0, dark, 0.07);
+      for (const x of [-W / 2 + 0.1, W / 2 - 0.1]) for (const z of [-D / 2 + 0.1, D / 2 - 0.1]) b.cyl(0.025, 0.02, 0.08, x, 0, z, mat("#222"));
+      break;
+    }
+    case "table": case "desk": {
+      const top = mat(c, { rough: 0.4 });
+      b.box(W, 0.04, D, 0, H - 0.04, 0, top, 0.01);
+      const leg = mat(lighten(c, 0.6), { rough: 0.5 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(0.06, H - 0.04, 0.06, sx * (W / 2 - 0.06), 0, sz * (D / 2 - 0.06), leg);
+      if (kind === "desk" && W > 0.9) { b.box(0.4, H - 0.05, D - 0.1, W / 2 - 0.25, 0, 0, mat(lighten(c, 0.9)), 0.01); for (let i = 0; i < 3; i++) b.box(0.3, 0.008, 0.02, W / 2 - 0.25, 0.15 + i * 0.2, D / 2 - 0.04, STEEL()); }
+      break;
+    }
+    case "side_table": case "pouf": case "nightstand": {
+      const bodyMat = mat(c, { rough: kind === "pouf" ? 0.95 : 0.5 });
+      if (kind === "pouf") { b.cyl(Math.min(W, D) / 2, Math.min(W, D) / 2 - 0.02, H, 0, 0, 0, bodyMat); break; }
+      b.box(W, H - 0.04, D, 0, 0, 0, bodyMat, 0.01); b.box(W + 0.02, 0.03, D + 0.02, 0, H - 0.035, 0, mat(lighten(c, 1.1)), 0.008);
+      b.box(W - 0.08, 0.16, 0.012, 0, H * 0.5, D / 2 - 0.004, mat(lighten(c, 0.88)), 0.004); b.box(0.1, 0.012, 0.014, 0, H * 0.58, D / 2 + 0.006, STEEL());
+      break;
+    }
+    case "wardrobe": case "wall_cabinet": case "kitchen_base": {
+      const body = mat(kind === "wardrobe" ? lighten(c, 0.97) : c, { rough: 0.55 }), door = mat(lighten(c, 1.04), { rough: 0.4 });
+      const plinth = kind === "wall_cabinet" ? 0 : 0.08;
+      b.box(W, H - plinth, D, 0, plinth, 0, body, 0.005);
+      const front = D / 2 + 0.004, doors = Math.max(1, Math.round(Math.max(W, 0.01) / (kind === "wardrobe" ? 0.6 : 0.45)));
+      if (W >= D || kind === "wardrobe") { // фасад по большей стороне, смотрит в +Z
+        for (let i = 0; i < doors; i++) {
+          const dw = W / doors; b.box(dw - 0.006, H - plinth - 0.012, 0.018, -W / 2 + dw * (i + 0.5), plinth + 0.006, front, door, 0.004);
+          b.box(0.012, Math.min(0.5, H * 0.25), 0.02, -W / 2 + dw * (i + (i % 2 ? 0.12 : 0.88)), kind === "kitchen_base" ? H - 0.28 : H * 0.5, front + 0.018, STEEL());
+        }
+      }
+      if (kind === "kitchen_base") b.box(W + 0.01, 0.04, D + 0.02, 0, H - 0.04, 0.01, mat("#2d2f33", { rough: 0.25 }), 0.004);
+      if (kind === "kitchen_base" || kind === "wall_cabinet" || kind === "wardrobe") b.box(W, 0.008, D, 0, H, 0, body);
+      if (kind === "kitchen_base") b.box(W - 0.02, 0.06, 0.01, 0, 0, D / 2 - 0.04, DARK());
+      break;
+    }
+    case "fridge": {
+      const s = mat("#d7dadd", { rough: 0.25, metal: 0.6 });
+      b.box(W, H, D, 0, 0, 0, s, 0.015);
+      b.box(W - 0.02, 0.012, 0.01, 0, H * 0.34, D / 2 + 0.002, DARK());
+      b.box(0.02, H * 0.28, 0.03, W / 2 - 0.08, H * 0.4, D / 2 + 0.02, STEEL()); b.box(0.02, H * 0.18, 0.03, W / 2 - 0.08, H * 0.12, D / 2 + 0.02, STEEL());
+      break;
+    }
+    case "hood": {
+      b.box(W, 0.12, D, 0, H - 0.12, 0, mat("#cfd3d7", { rough: 0.3, metal: 0.7 }), 0.01);
+      b.box(W * 0.45, 0.5, D * 0.5, 0, 0, -D * 0.18, mat("#cfd3d7", { rough: 0.3, metal: 0.7 }));
+      break;
+    }
+    case "oven": { b.box(W, H, D, 0, 0, 0, DARK(), 0.01); b.box(W - 0.08, H - 0.16, 0.012, 0, 0.06, D / 2 + 0.004, mat("#222a33", { rough: 0.05, metal: 0.5 })); b.box(W - 0.1, 0.015, 0.025, 0, H - 0.05, D / 2 + 0.02, STEEL()); break; }
+    case "microwave": { b.box(W, H, D, 0, 0, 0, mat("#c9cdd1", { rough: 0.3, metal: 0.7 }), 0.01); b.box(W * 0.65, H - 0.1, 0.01, -W * 0.1, 0.05, D / 2 + 0.003, mat("#15191e", { rough: 0.05 })); break; }
+    case "tv": { b.box(W, H, D, 0, 0, 0, mat("#0b0b0d", { rough: 0.15 }), 0.005); const scr = Math.max(W, D) > 0.5 ? mat("#10141a", { rough: 0.05, metal: 0.3 }) : DARK(); b.box(W + 0.002, H - 0.04, D - 0.04, 0.001, 0.02, 0, scr); break; }
+    case "tv_stand": { b.box(W, H, D, 0, 0, 0, mat(c, { rough: 0.5 }), 0.01); b.box(W - 0.04, 0.012, D - 0.04, 0, H, 0, mat(lighten(c, 1.1))); break; }
+    case "mirror": { b.box(W, H, D, 0, 0, 0, mat("#8c7a62"), 0.004); b.box(W - 0.02, H - 0.02, D + 0.004, 0, 0.01, 0, mat("#cfe3ee", { rough: 0.02, metal: 1 })); break; }
+    case "swing": { b.cyl(Math.min(W, D) / 2, Math.min(W, D) / 2 - 0.05, H * 0.45, 0, H * 0.25, 0, mat(c, { rough: 0.9 })); b.cyl(0.005, 0.005, H * 0.3, 0, H * 0.7, 0, DARK()); break; }
+    case "ladder": { for (let i = 0; i < 12; i++) b.box(W, 0.03, D, 0, 0.1 + (H - 0.2) * (i / 11), 0, mat(lighten(c, 1.1))); b.box(W, H, 0.04, 0, 0, -D / 2 + 0.02, mat(c)); b.box(W, H, 0.04, 0, 0, D / 2 - 0.02, mat(c)); break; }
+    case "shaft": { b.box(W, H, D, 0, 0, 0, mat("#b9b3a8", { rough: 0.95 })); break; }
+    // ---- сантехника ----
+    case "bath": {
+      const w = WHITE();
+      b.box(W, H, D, 0, 0, 0, w, 0.06);
+      b.box(W - 0.14, 0.04, D - 0.14, 0, H - 0.005, 0, mat("#cfe8f5", { rough: 0.05, metal: 0.1 }), 0.05);
+      faucet(b, 0, H, -D / 2 + 0.06);
+      break;
+    }
+    case "shower": {
+      b.box(W, 0.08, D, 0, 0, 0, WHITE(), 0.02);
+      b.box(W, H, 0.01, 0, 0.08, D / 2, mat("#bfe3f5", { rough: 0.02, tr: 0.28 })); b.box(0.01, H, D, W / 2, 0.08, 0, mat("#bfe3f5", { rough: 0.02, tr: 0.28 }));
+      b.cyl(0.01, 0.01, 0.4, -W / 2 + 0.08, 1.8, -D / 2 + 0.08, STEEL()); b.cyl(0.09, 0.09, 0.02, -W / 2 + 0.2, 2.2, -D / 2 + 0.2, STEEL());
+      break;
+    }
+    case "toilet": {
+      const w = WHITE();
+      b.box(0.36, 0.38, 0.17, 0, 0.4, -D / 2 + 0.1, w, 0.03);
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), w); bowl.scale.set(0.95, 0.8, 1.55); bowl.position.set(0, 0.25, 0.02); bowl.castShadow = true; b.g.add(bowl);
+      b.cyl(0.19, 0.19, 0.03, 0, 0.4, 0.07, mat("#f0f2f4", { rough: 0.35 }));
+      b.cyl(0.08, 0.1, 0.25, 0, 0, -0.05, w);
+      break;
+    }
+    case "sink": {
+      const w = WHITE();
+      b.box(W, 0.12, D, 0, H - 0.12, 0, w, 0.04);
+      b.box(W - 0.14, 0.04, D - 0.14, 0, H - 0.05, 0.01, mat("#d9e2e8", { rough: 0.1 }), 0.04);
+      b.cyl(0.05, 0.07, H - 0.16, 0, 0, -D / 2 + 0.12, w);
+      faucet(b, 0, H, -D / 2 + 0.07);
+      break;
+    }
+    case "kitchen_sink": {
+      b.box(W, H - 0.04, D, 0, 0, 0, mat("#e9e6df", { rough: 0.5 }), 0.005);
+      b.box(W + 0.01, 0.04, D + 0.02, 0, H - 0.04, 0.01, mat("#2d2f33", { rough: 0.25 }), 0.004);
+      b.box(W * 0.62, 0.012, D * 0.62, 0, H - 0.007, 0.02, mat("#aeb5bb", { rough: 0.25, metal: 0.9 }));
+      faucet(b, 0, H, -D / 2 + 0.1);
+      b.box(W - 0.02, 0.5, 0.018, 0, 0.18, D / 2 + 0.004, mat("#f1eee7", { rough: 0.4 }), 0.004);
+      break;
+    }
+    case "washer": case "dishwasher": {
+      const body = mat(kind === "washer" ? "#f1f2f3" : "#cfd3d7", { rough: 0.3, metal: kind === "washer" ? 0.1 : 0.6 });
+      b.box(W, H, D, 0, 0, 0, body, 0.012);
+      if (kind === "washer") { const r = Math.min(W, H) * 0.32; b.cyl(r, r, 0.04, 0, H * 0.45, D / 2 + 0.005, mat("#23282e", { rough: 0.05, metal: 0.4 }), "z", 32); b.cyl(r + 0.02, r + 0.02, 0.02, 0, H * 0.45, D / 2 + 0.01, STEEL(), "z", 32); b.box(W - 0.1, 0.07, 0.01, 0, H - 0.1, D / 2 + 0.003, mat("#2b3138")); }
+      else { b.box(W - 0.1, 0.02, 0.025, 0, H - 0.12, D / 2 + 0.02, STEEL()); b.box(W - 0.1, 0.05, 0.01, 0, H - 0.07, D / 2 + 0.003, DARK()); }
+      break;
+    }
+    case "radiator": {
+      const m = mat("#f5f5f5", { rough: 0.35 });
+      b.box(W, H, 0.03, 0, 0, 0, m, 0.004);
+      const n = Math.max(4, Math.round(W / 0.08)); for (let i = 0; i < n; i++) b.box(W / n - 0.012, H - 0.04, D * 0.85, -W / 2 + (W / n) * (i + 0.5), 0.02, D * 0.3, m, 0.006);
+      break;
+    }
+    case "riser": { b.cyl(0.055, 0.055, H, 0, 0, 0, mat("#6f7a85", { rough: 0.5, metal: 0.4 })); b.cyl(0.075, 0.075, 0.06, 0, 0.3, 0, mat("#55606b")); b.cyl(0.075, 0.075, 0.06, 0, 1.2, 0, mat("#55606b")); break; }
+    default: b.box(W, H, D, 0, 0, 0, mat(c, { rough: 0.6 }), 0.01);
+  }
+  return b.g;
+}
+
+/** Светильник/розетка/выключатель — аккуратные изделия вместо цветных ящиков. */
+export function buildDevice(type: string, color: number): THREE.Group {
+  const b = new B(), white = mat("#f7f7f2", { rough: 0.35 });
+  if (type === "light_ceiling") { b.cyl(0.07, 0.07, 0.03, 0, -0.015, 0, mat("#fff4cc", { rough: 0.3, emissive: 1.4 })); b.cyl(0.085, 0.085, 0.012, 0, 0, 0, STEEL()); }
+  else if (type === "light_wall") { b.box(0.12, 0.25, 0.1, 0, -0.12, 0, mat("#fff4cc", { emissive: 0.9 }), 0.03); }
+  else if (type === "panel") { b.box(0.5, 0.7, 0.14, 0, -0.35, 0, mat("#dfe3e6", { rough: 0.4, metal: 0.4 }), 0.01); b.box(0.46, 0.66, 0.01, 0, -0.33, 0.075, mat("#c4cace")); }
+  else if (type === "switch" || type === "passthrough") { b.box(0.086, 0.086, 0.012, 0, -0.043, 0, white, 0.006); b.box(0.045, 0.06, 0.008, 0, -0.043, 0.008, mat("#e6e6df", { rough: 0.5 }), 0.004); b.box(0.01, 0.01, 0.01, 0.03, -0.01, 0.012, mat(color, { emissive: 0.6 })); }
+  else { b.box(0.086, 0.086, 0.012, 0, -0.043, 0, white, 0.006); b.cyl(0.03, 0.03, 0.004, 0, -0.043, 0.008, mat("#d9d9d0"), "z"); b.box(0.01, 0.01, 0.01, 0.03, -0.01, 0.012, mat(color, { emissive: 0.6 })); }
+  return b.g;
+}

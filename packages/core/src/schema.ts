@@ -23,6 +23,8 @@ export const Wall = z.object({
   height: z.number().positive().default(2700),
   material: z.enum(["brick", "concrete", "gkl", "block", "unknown"]).default("unknown"),
   loadBearing: z.enum(["yes", "no", "unknown"]).default("unknown"),
+  color: z.string().optional(),
+  texture: z.string().optional(),
 });
 export type Wall = z.infer<typeof Wall>;
 
@@ -45,6 +47,12 @@ export const Room = z.object({
   level: z.string().default("L1"),
   name: z.string(),
   walls: z.array(z.string()).min(3),
+  floorType: z.string().optional(),
+  floorColor: z.string().optional(),
+  floorTexture: z.string().optional(),
+  wallType: z.string().optional(),
+  wallColor: z.string().optional(),
+  wallTexture: z.string().optional(),
   /** Внутренний контур по чистовым стенам (кэш для отрисовки и площади). */
   outline: z.array(Pt).optional(),
 });
@@ -60,6 +68,8 @@ export const Item = z.object({
   h: z.number().positive(),
   rot: z.number().default(0),
   color: z.string().optional(),
+  kind: z.string().optional(),
+  texture: z.string().optional(),
 });
 export type Item = z.infer<typeof Item>;
 
@@ -115,6 +125,9 @@ export const Pipe = z.object({
 });
 export type Pipe = z.infer<typeof Pipe>;
 
+export const Texture = z.object({ id: z.string().min(1), name: z.string().optional(), data: z.string() });
+export type Texture = z.infer<typeof Texture>;
+
 export const View = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -139,11 +152,13 @@ export const Project = z.object({
   circuits: z.array(Circuit),
   cables: z.array(Cable),
   pipes: z.array(Pipe).default([]),
+  /** Загруженные текстуры (картинки обоев, пола, мебели) как data URL. */
+  textures: z.array(Texture).default([]),
   views: z.array(View),
 });
 export type Project = z.infer<typeof Project>;
 
-export const COLLECTIONS = ["walls", "openings", "rooms", "items", "devices", "circuits", "cables", "pipes", "views"] as const;
+export const COLLECTIONS = ["walls", "openings", "rooms", "items", "devices", "circuits", "cables", "pipes", "textures", "views"] as const;
 export type Collection = (typeof COLLECTIONS)[number];
 
-export const ELEMENT_SCHEMAS = { walls: Wall, openings: Opening, rooms: Room, items: Item, devices: Device, circuits: Circuit, cables: Cable, pipes: Pipe, views: View } as const;
+export const ELEMENT_SCHEMAS = { walls: Wall, openings: Opening, rooms: Room, items: Item, devices: Device, circuits: Circuit, cables: Cable, pipes: Pipe, textures: Texture, views: View } as const;
