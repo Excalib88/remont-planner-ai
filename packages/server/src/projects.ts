@@ -75,7 +75,12 @@ export class ProjectManager {
     if (buf.length > 40 * 1024 * 1024) throw new Error("Файл больше 40 МБ");
     const id = createHash("sha1").update(buf).digest("hex").slice(0, 16); writeFileSync(join(this.modelDir, id + ".glb"), buf); return id;
   }
-  modelPath(id: string): string | null { if (!/^[a-f0-9]{16}$/.test(id)) return null; const f = join(this.modelDir, id + ".glb"); return existsSync(f) ? f : null; }
+  modelPath(id: string): string | null {
+    if (!/^[a-z0-9_]{3,40}$/.test(id)) return null;
+    const assets = resolve(dirname(fileURLToPath(import.meta.url)), "../../../assets/models");
+    for (const f of [join(this.modelDir, id + ".glb"), join(assets, id + ".glb")]) if (existsSync(f)) return f;
+    return null;
+  }
 
   // ---- прайс: образец + правки + свои позиции ----
   private get priceFile() { return join(this.dir, "prices.json"); }

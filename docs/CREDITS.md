@@ -6,3 +6,6 @@
 
 ## Габариты мебели
 Размеры в пресетах «габариты IKEA» — справочные данные с ikea.com для планировки (фото, модели и текст не копировались). Фактические размеры проверяйте на странице товара.
+
+## 3D-модели (assets/models)
+Модели с [Poly Haven](https://polyhaven.com) — лицензия **CC0 1.0**: dining_chair_02, bar_chair_round_01, modern_arm_chair_01, mid_century_lounge_chair, sofa_02, sofa_03, modern_coffee_table_01/02, side_table_01, round_wooden_table_02, modern_wooden_cabinet, steel_frame_shelves_01 (1K-текстуры, сжаты до 1024 px).

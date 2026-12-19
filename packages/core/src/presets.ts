@@ -70,3 +70,14 @@ export const BUILTIN_PRESETS: Preset[] = [
   P("sink60", "Санузел", "Раковина 600", "sink", 600, 450, 850, "#ffffff"), P("washer", "Санузел", "Стиральная машина", "washer", 600, 600, 850, "#f1f2f3"),
   P("radiator", "Санузел", "Радиатор 1000", "radiator", 1000, 100, 600, "#f5f5f5", 150),
 ];
+
+/** Готовые фото-модели Poly Haven (CC0, https://polyhaven.com), лежат в assets/models. Габариты — реальные, из каталога. */
+const M = (id: string, category: string, name: string, w: number, d: number, h: number, color: string): Preset => ({ id: `ph-${id}`, category, name, model: id, w, d, h, z: 0, color });
+BUILTIN_PRESETS.push(
+  M("dining_chair_02", "Фото-модели (Poly Haven)", "Стул обеденный (модель)", 434, 576, 973, "#a67c52"), M("bar_chair_round_01", "Фото-модели (Poly Haven)", "Барный стул (модель)", 483, 486, 751, "#444444"),
+  M("modern_arm_chair_01", "Фото-модели (Poly Haven)", "Кресло современное (модель)", 820, 987, 1023, "#7a5a3a"), M("mid_century_lounge_chair", "Фото-модели (Poly Haven)", "Кресло лаунж (модель)", 1009, 1190, 1169, "#6b4a2f"),
+  M("sofa_02", "Фото-модели (Poly Haven)", "Диван 2-местный (модель)", 1807, 818, 709, "#8a8a8a"), M("sofa_03", "Фото-модели (Poly Haven)", "Диван 3-местный (модель)", 2731, 925, 1118, "#8a6a4a"),
+  M("modern_coffee_table_01", "Фото-модели (Poly Haven)", "Журнальный стол 1200×600 (модель)", 1202, 600, 390, "#b58a5b"), M("modern_coffee_table_02", "Фото-модели (Poly Haven)", "Журнальный стол камень (модель)", 1199, 1200, 369, "#999999"),
+  M("side_table_01", "Фото-модели (Poly Haven)", "Приставной столик (модель)", 550, 450, 551, "#c9a275"), M("round_wooden_table_02", "Фото-модели (Poly Haven)", "Круглый стол 800 (модель)", 796, 796, 746, "#8b5a2b"),
+  M("modern_wooden_cabinet", "Фото-модели (Poly Haven)", "Комод/ТВ-тумба 2440 (модель)", 2440, 520, 680, "#b58a5b"), M("steel_frame_shelves_01", "Фото-модели (Poly Haven)", "Стеллаж металл (модель)", 1097, 502, 2141, "#444444"),
+);
