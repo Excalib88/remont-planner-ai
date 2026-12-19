@@ -1,6 +1,6 @@
 import { mount3d, type View3D } from "./view3d.js";
 import {
-  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, WALL_TYPES, inferKind, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
+  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, WALL_TYPES, inferKind, CEILING_TYPES, lightingDevices, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
   rectCorners, snapPoint, DEVICE_INFO, frameText, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
 } from "@rpai/core";
 
@@ -34,7 +34,7 @@ let tool: Tool = "select";
 let mode3d = false;
 let v3d: View3D | null = null;
 (window as unknown as { __goto: (...a: number[]) => void }).__goto = (...a) => (v3d?.goto as (...x: number[]) => void)(...a);
-const st3 = { opacity: 1, heights: true, cables: true, furniture: true, pipes: true };
+const st3 = { opacity: 1, heights: true, cables: true, furniture: true, pipes: true, ceilings: false, lights: false };
 let view = "finish";
 const st = { grid: true, snap: true, thickness: 100, stage: "rough", openW: 900, winW: 1500, item: Object.keys(ITEMS)[0]!, fixture: "toilet", underlayOpacity: 0.5, showUnder: true };
 let cam = { tx: 60, ty: 60, s: 0.08 };
@@ -398,7 +398,7 @@ function bar() {
     <span class="sep"></span>
     <button id="und">↶</button><button id="red">↷</button><button id="fit">Вписать</button>
     <span class="sep"></span>
-    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<span style="color:#ffd54a">3D: полёт как в играх (F или 🎮 — вкл/выкл): зажать ПКМ и двигать мышь — смотреть, WASD — лететь туда, куда смотрите, Пробел/C — вверх/вниз, Shift — быстро, колесо — скорость. Без полёта: мышь — вращать, колесо — масштаб, ПКМ — сдвиг</span><label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label><label><input id="p3" type="checkbox" ${st3.pipes ? "checked" : ""}> трубы</label>` : ""}<button id="rt">Проложить кабели</button><button id="nm" title="Проверка по нормам">Нормы</button><button id="pn" title="Щит: вид и редактирование цепей">Щит</button><select id="dp" title="Чертежи для специалиста"><option value="">Чертежи ▾</option><option value="electrician">Электрик</option><option value="plumber">Сантехник</option><option value="tiler">Плиточник</option><option value="doors">Двери и окна</option><option value="all">Полный комплект</option><option value="dxf">DXF плана</option><option value="panel">Схема щита (SVG)</option><option value="csv">Кабельный журнал (CSV)</option></select><button id="rp">Проложить трубы</button><button id="bm">Ведомость</button><span id="tot"></span>
+    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<span style="color:#ffd54a">3D: полёт как в играх (F или 🎮 — вкл/выкл): зажать ПКМ и двигать мышь — смотреть, WASD — лететь туда, куда смотрите, Пробел/C — вверх/вниз, Shift — быстро, колесо — скорость. Без полёта: мышь — вращать, колесо — масштаб, ПКМ — сдвиг</span><label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label><label><input id="p3" type="checkbox" ${st3.pipes ? "checked" : ""}> трубы</label><label><input id="cl3" type="checkbox" ${st3.ceilings ? "checked" : ""}> потолки</label><label><input id="li3" type="checkbox" ${st3.lights ? "checked" : ""}> свет включён</label>` : ""}<button id="rt">Проложить кабели</button><button id="nm" title="Проверка по нормам">Нормы</button><button id="lt" title="Расставить потолочные светильники по нормам освещённости">Свет</button><button id="pn" title="Щит: вид и редактирование цепей">Щит</button><select id="dp" title="Чертежи для специалиста"><option value="">Чертежи ▾</option><option value="electrician">Электрик</option><option value="plumber">Сантехник</option><option value="tiler">Плиточник</option><option value="doors">Двери и окна</option><option value="all">Полный комплект</option><option value="dxf">DXF плана</option><option value="panel">Схема щита (SVG)</option><option value="water">Схема воды (SVG)</option><option value="csv">Кабельный журнал (CSV)</option></select><button id="rp">Проложить трубы</button><button id="bm">Ведомость</button><span id="tot"></span>
     <label>Подложка <input id="uf" type="file" accept="image/*"></label>
     <label>прозр. <input id="uo" type="range" min="0.1" max="1" step="0.05" value="${st.underlayOpacity}" style="width:70px"></label>
     <label><input id="us" type="checkbox" ${st.showUnder ? "checked" : ""}> показать</label>`;
@@ -409,8 +409,9 @@ function bar() {
   on("#vw", (x) => { view = x.value; drawPlan(); }); on("#gr", (x) => { st.grid = x.checked; drawGrid(); }); on("#sn", (x) => (st.snap = x.checked));
   on("#uo", (x) => { st.underlayOpacity = Number(x.value); drawUnder(); }); on("#us", (x) => { st.showUnder = x.checked; drawUnder(); });
   $<HTMLButtonElement>("#m3").onclick = toggle3d;
-  if (mode3d) { on("#w3", (x) => { st3.opacity = Number(x.value); v3d?.setOpts({ wallsOpacity: st3.opacity }); }); on("#h3", (x) => { st3.heights = x.checked; v3d?.setOpts({ heights: x.checked }); }); on("#c3", (x) => { st3.cables = x.checked; v3d?.setOpts({ cables: x.checked }); }); on("#f3", (x) => { st3.furniture = x.checked; v3d?.setOpts({ furniture: x.checked }); }); on("#p3", (x) => { st3.pipes = x.checked; v3d?.setOpts({ pipes: x.checked }); }); }
+  if (mode3d) { on("#w3", (x) => { st3.opacity = Number(x.value); v3d?.setOpts({ wallsOpacity: st3.opacity }); }); on("#h3", (x) => { st3.heights = x.checked; v3d?.setOpts({ heights: x.checked }); }); on("#c3", (x) => { st3.cables = x.checked; v3d?.setOpts({ cables: x.checked }); }); on("#f3", (x) => { st3.furniture = x.checked; v3d?.setOpts({ furniture: x.checked }); }); on("#p3", (x) => { st3.pipes = x.checked; v3d?.setOpts({ pipes: x.checked }); }); on("#cl3", (x) => { st3.ceilings = x.checked; v3d?.setOpts({ ceilings: x.checked }); }); on("#li3", (x) => { st3.lights = x.checked; v3d?.setOpts({ lights: x.checked }); }); }
   $<HTMLButtonElement>("#rt").onclick = routeAll; $<HTMLButtonElement>("#rp").onclick = routePipesUi;
+$<HTMLButtonElement>("#lt").onclick = () => { if (!project) return; const d = lightingDevices(project); if (!d.length) { flash("Светильники уже есть во всех комнатах"); return; } void send(d.map((e) => ({ op: "add", collection: "devices", element: e as never }) as Op), `свет: ${d.length}`); };
 $<HTMLButtonElement>("#nm").onclick = async () => {
   const f = (await (await fetch("/api/norms")).json()) as { severity: string; rule: string; message: string }[];
   const w = document.createElement("div"); w.style.cssText = "position:fixed;inset:40px;background:#fff;border:2px solid #333;z-index:99;padding:12px;overflow:auto;font:13px Arial;color:#111";
@@ -434,7 +435,7 @@ $<HTMLButtonElement>("#pn").onclick = () => {
 };
 $<HTMLSelectElement>("#dp").onchange = (ev) => {
   const v = (ev.target as HTMLSelectElement).value; (ev.target as HTMLSelectElement).value = ""; if (!v) return;
-  window.open(v === "dxf" ? "/api/plan.dxf" : v === "panel" ? "/api/panel.svg" : v === "csv" ? "/api/cables.csv" : `/api/drawings/${v}`, "_blank");
+  window.open(v === "dxf" ? "/api/plan.dxf" : v === "panel" ? "/api/panel.svg" : v === "water" ? "/api/water-scheme.svg" : v === "csv" ? "/api/cables.csv" : `/api/drawings/${v}`, "_blank");
 }; $<HTMLButtonElement>("#bm").onclick = showBill; showTotals();
   $<HTMLButtonElement>("#und").onclick = () => void post("/api/undo"); $<HTMLButtonElement>("#red").onclick = () => void post("/api/redo"); $<HTMLButtonElement>("#fit").onclick = fit;
   $<HTMLInputElement>("#uf").onchange = (e) => {
@@ -504,7 +505,8 @@ function materialBlock(c: string, e: any): string {
   const upl = (k: string, lbl: string) => `<div><label>${lbl}: <input type="file" accept="image/*" data-up="${k}" style="width:150px"></label>${e[k] ? " ✓ загружена" : ""}</div>`;
   if (c === "rooms") return `<h4>Материалы 3D</h4>
     <div><b>Пол</b></div><div><select data-m="floorType">${opts(FLOOR_TYPES, e.floorType ?? "laminate")}</select></div>${color("floorColor", "#c8a27a", "Цвет пола")}${upl("floorTexture", "Своя текстура пола")}
-    <div style="margin-top:6px"><b>Стены</b></div><div><select data-m="wallType">${opts(WALL_TYPES, e.wallType ?? "paint")}</select></div>${color("wallColor", "#ece8df", "Цвет стен/обоев")}${upl("wallTexture", "Свои обои/текстура стен")}`;
+    <div style="margin-top:6px"><b>Стены</b></div><div><select data-m="wallType">${opts(WALL_TYPES, e.wallType ?? "paint")}</select></div>${color("wallColor", "#ece8df", "Цвет стен/обоев")}${upl("wallTexture", "Свои обои/текстура стен")}
+    <div style="margin-top:6px"><b>Потолок</b></div><div><select data-m="ceilingType">${opts(CEILING_TYPES, e.ceilingType ?? "paint")}</select></div>${color("ceilingColor", "#f7f7f4", "Цвет потолка")}`;
   if (c === "items") return `<h4>Вид и цвет в 3D</h4><div><select data-m="kind">${opts(KINDS, e.kind ?? inferKind(e.name, e.z, e.h))}</select></div>${color("color", "#cccccc", "Цвет")}${upl("texture", "Своя текстура (ткань, дерево)")}`;
   return "";
 }

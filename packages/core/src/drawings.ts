@@ -5,6 +5,7 @@ import { cableTotals, pipeTotals } from "./electric.js";
 import { panelCalc, panelSvg, panelFrontSvg, cableJournalCsv } from "./panel.js";
 import { checkProject } from "./norms.js";
 import { tileLayout, tileLayoutSvg, type TileOptions } from "./tiles.js";
+import { waterSchemeSvg } from "./watersheme.js";
 import { wallPolygon } from "./geometry.js";
 
 export type Role = "electrician" | "plumber" | "tiler" | "doors" | "all";
@@ -39,6 +40,7 @@ function sheetsFor(p: Project, role: Exclude<Role, "all">, tile?: Partial<TileOp
   }
   if (role === "plumber") {
     out.push({ title: "План водоснабжения и канализации", body: renderPlanSvg(p, "water", { grid: false }) });
+    out.push({ title: "Принципиальная схема водоснабжения и канализации", body: waterSchemeSvg(p) });
     out.push({ title: "План отопления", body: renderPlanSvg(p, "heating", { grid: false }) });
     const walls = new Map(p.walls.map((w) => [w.id, w]));
     const rows: (string | number)[][] = [];

@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import { drawingPackageHtml, toDxf, checkProject, panelCalc, panelSvg, cableJournalCsv, panelFrontSvg, type Role } from "@rpai/core";
+import { drawingPackageHtml, toDxf, checkProject, panelCalc, panelSvg, cableJournalCsv, panelFrontSvg, waterSchemeSvg, type Role } from "@rpai/core";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +38,7 @@ export function createApp(store: Store): Server {
       if (url.pathname === "/api/plan.dxf") { res.setHeader("content-type", "application/dxf"); res.setHeader("content-disposition", 'attachment; filename="plan.dxf"'); res.end(toDxf(store.project)); return; }
       if (url.pathname === "/api/norms") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(checkProject(store.project))); return; }
       if (url.pathname === "/api/panel-front.svg") { res.setHeader("content-type", "image/svg+xml"); res.end(panelFrontSvg(panelCalc(store.project))); return; }
+      if (url.pathname === "/api/water-scheme.svg") { res.setHeader("content-type", "image/svg+xml"); res.end(waterSchemeSvg(store.project)); return; }
       if (url.pathname === "/api/panel.svg") { res.setHeader("content-type", "image/svg+xml"); res.end(panelSvg(panelCalc(store.project))); return; }
       if (url.pathname === "/api/cables.csv") { res.setHeader("content-type", "text/csv; charset=utf-8"); res.end("\ufeff" + cableJournalCsv(store.project, panelCalc(store.project))); return; }
       if (url.pathname === "/api/ops" && req.method === "POST") {

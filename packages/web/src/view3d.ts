@@ -12,7 +12,7 @@ const DEV_COLOR: Record<string, number> = {
 const CIRCUIT_COLORS = [0xe6194b, 0x3cb44b, 0x4363d8, 0xf58231, 0x911eb4, 0x008080, 0x9a6324, 0x800000, 0x808000, 0x000075];
 
 export interface View3D { syncBtn(): void; fly(on?: boolean): boolean; isFlying(): boolean; move(forward: number, right: number, fast?: boolean): void; zoom(k: number): void; turn(deg: number): void; top(): void; home(): void; goto(x: number, y: number, z: number, tx: number, ty: number, tz: number): void; update(p: Project): void; resize(): void; setOpts(o: Partial<Opts>): void; el: HTMLCanvasElement }
-interface Opts { wallsOpacity: number; heights: boolean; cables: boolean; furniture: boolean; pipes: boolean }
+interface Opts { wallsOpacity: number; heights: boolean; cables: boolean; furniture: boolean; pipes: boolean; ceilings: boolean; lights: boolean }
 
 /** Проект (мм, Y вниз, Z вверх) → three (X, Y=вверх, Z=вниз по плану), единицы — метры. */
 const M = 0.001;
@@ -31,8 +31,9 @@ export function mount3d(host: HTMLElement): View3D {
   { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; }
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9488, 0.7));
   const sun = new THREE.DirectionalLight(0xfff3e0, 1.6); sun.position.set(10, 20, 5); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun, sun.target);
+  const hemi = scene.children.find((c) => c instanceof THREE.HemisphereLight) as THREE.HemisphereLight;
   const root = new THREE.Group(); scene.add(root);
-  const opts: Opts = { wallsOpacity: 1, heights: true, cables: true, furniture: true, pipes: true };
+  const opts: Opts = { wallsOpacity: 1, heights: true, cables: true, furniture: true, pipes: true, ceilings: false, lights: false };
   let last: Project | null = null;
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
   const tip = document.createElement("div");
@@ -86,7 +87,7 @@ export function mount3d(host: HTMLElement): View3D {
         const wtype = r.wallType ?? "paint", wcol = r.wallColor ?? "#ece8df", map = wtype === "custom" ? tex(r.wallTexture) : wallTexture(wtype, wcol);
         const H = Math.max(...r.walls.map((id) => p.walls.find((w) => w.id === id)?.height ?? 2700), 2400);
         const o = r.outline, area = o.reduce((s2, q, i) => s2 + (q.x * o[(i + 1) % o.length]!.y - o[(i + 1) % o.length]!.x * q.y), 0);
-        const mat = S(map ? 0xffffff : wcol, { map, roughness: wtype === "tile" ? 0.2 : 0.92, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+        const mat = S(map ? 0xffffff : wcol, { map, roughness: wtype === "tile" ? 0.2 : 0.92, side: THREE.DoubleSide, transparent: opts.wallsOpacity < 1, opacity: opts.wallsOpacity, depthWrite: opts.wallsOpacity >= 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
         for (let i = 0; i < o.length; i++) {
           const a = o[i]!, b2 = o[(i + 1) % o.length]!, L = Math.hypot(b2.x - a.x, b2.y - a.y); if (L < 150) continue;
           const dx = (b2.x - a.x) / L, dy = (b2.y - a.y) / L, nx = area > 0 ? dy : -dy, ny = area > 0 ? -dx : dx; // внутрь
@@ -114,6 +115,16 @@ export function mount3d(host: HTMLElement): View3D {
         }
       }
     }
+    if (opts.ceilings) for (const r of p.rooms) {
+      if (!r.outline || r.ceilingType === "none") continue;
+      const H = Math.max(...r.walls.map((id) => p.walls.find((w) => w.id === id)?.height ?? 2700), 2400);
+      const g = new THREE.ShapeGeometry(new THREE.Shape(r.outline.map((q) => new THREE.Vector2(q.x * M, q.y * M)))); g.rotateX(Math.PI / 2);
+      const cm = new THREE.Mesh(g, S(r.ceilingColor ?? "#f7f7f4", { roughness: r.ceilingType === "stretch" ? 0.2 : 0.95, side: THREE.DoubleSide, transparent: opts.wallsOpacity < 1, opacity: Math.max(0.15, opts.wallsOpacity) }));
+      cm.position.y = H * M - 0.002; root.add(tag(cm, `${r.name}: потолок`));
+    }
+    let nl = 0;
+    for (const d of p.devices) if (opts.lights && (d.type === "light_ceiling" || d.type === "light_wall") && nl < 28) { const q = devicePos3(p, d); if (!q) continue; const pl = new THREE.PointLight(0xffe2b0, 3.2, 6, 1.6); pl.position.copy(P(q.x, q.y, q.z - 120)); root.add(pl); nl++; }
+    hemi.intensity = opts.lights ? 0.12 : 0.7; sun.intensity = opts.lights ? 0.15 : 1.6; scene.environmentIntensity = opts.lights ? 0.12 : 0.55;
     for (const w of p.walls) {
       for (const b of wallBoxes(p, w)) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.len * M, b.h * M, b.thick * M), wallMat);

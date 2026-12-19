@@ -13,3 +13,5 @@ export * from "./tiles.js";
 export * from "./norms.js";
 export * from "./panel.js";
 export * from "./drawings.js";
+export * from "./lighting.js";
+export * from "./watersheme.js";

@@ -53,6 +53,8 @@ export const Room = z.object({
   wallType: z.string().optional(),
   wallColor: z.string().optional(),
   wallTexture: z.string().optional(),
+  ceilingType: z.string().optional(),
+  ceilingColor: z.string().optional(),
   /** Внутренний контур по чистовым стенам (кэш для отрисовки и площади). */
   outline: z.array(Pt).optional(),
 });
