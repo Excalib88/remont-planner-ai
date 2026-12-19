@@ -398,7 +398,7 @@ function bar() {
     <span class="sep"></span>
     <button id="und">↶</button><button id="red">↷</button><button id="fit">Вписать</button>
     <span class="sep"></span>
-    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<span style="color:#ffd54a">3D: полёт как в играх (F или 🎮 — вкл/выкл): зажать ПКМ и двигать мышь — смотреть, WASD — лететь туда, куда смотрите, Пробел/C — вверх/вниз, Shift — быстро, колесо — скорость. Без полёта: мышь — вращать, колесо — масштаб, ПКМ — сдвиг</span><label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label><label><input id="p3" type="checkbox" ${st3.pipes ? "checked" : ""}> трубы</label>` : ""}<button id="rt">Проложить кабели</button><button id="rp">Проложить трубы</button><button id="bm">Ведомость</button><span id="tot"></span>
+    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<span style="color:#ffd54a">3D: полёт как в играх (F или 🎮 — вкл/выкл): зажать ПКМ и двигать мышь — смотреть, WASD — лететь туда, куда смотрите, Пробел/C — вверх/вниз, Shift — быстро, колесо — скорость. Без полёта: мышь — вращать, колесо — масштаб, ПКМ — сдвиг</span><label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label><label><input id="p3" type="checkbox" ${st3.pipes ? "checked" : ""}> трубы</label>` : ""}<button id="rt">Проложить кабели</button><button id="nm" title="Проверка по нормам">Нормы</button><select id="dp" title="Чертежи для специалиста"><option value="">Чертежи ▾</option><option value="electrician">Электрик</option><option value="plumber">Сантехник</option><option value="tiler">Плиточник</option><option value="doors">Двери и окна</option><option value="all">Полный комплект</option><option value="dxf">DXF плана</option><option value="panel">Схема щита (SVG)</option><option value="csv">Кабельный журнал (CSV)</option></select><button id="rp">Проложить трубы</button><button id="bm">Ведомость</button><span id="tot"></span>
     <label>Подложка <input id="uf" type="file" accept="image/*"></label>
     <label>прозр. <input id="uo" type="range" min="0.1" max="1" step="0.05" value="${st.underlayOpacity}" style="width:70px"></label>
     <label><input id="us" type="checkbox" ${st.showUnder ? "checked" : ""}> показать</label>`;
@@ -410,7 +410,17 @@ function bar() {
   on("#uo", (x) => { st.underlayOpacity = Number(x.value); drawUnder(); }); on("#us", (x) => { st.showUnder = x.checked; drawUnder(); });
   $<HTMLButtonElement>("#m3").onclick = toggle3d;
   if (mode3d) { on("#w3", (x) => { st3.opacity = Number(x.value); v3d?.setOpts({ wallsOpacity: st3.opacity }); }); on("#h3", (x) => { st3.heights = x.checked; v3d?.setOpts({ heights: x.checked }); }); on("#c3", (x) => { st3.cables = x.checked; v3d?.setOpts({ cables: x.checked }); }); on("#f3", (x) => { st3.furniture = x.checked; v3d?.setOpts({ furniture: x.checked }); }); on("#p3", (x) => { st3.pipes = x.checked; v3d?.setOpts({ pipes: x.checked }); }); }
-  $<HTMLButtonElement>("#rt").onclick = routeAll; $<HTMLButtonElement>("#rp").onclick = routePipesUi; $<HTMLButtonElement>("#bm").onclick = showBill; showTotals();
+  $<HTMLButtonElement>("#rt").onclick = routeAll; $<HTMLButtonElement>("#rp").onclick = routePipesUi;
+$<HTMLButtonElement>("#nm").onclick = async () => {
+  const f = (await (await fetch("/api/norms")).json()) as { severity: string; rule: string; message: string }[];
+  const w = document.createElement("div"); w.style.cssText = "position:fixed;inset:40px;background:#fff;border:2px solid #333;z-index:99;padding:12px;overflow:auto;font:13px Arial;color:#111";
+  w.innerHTML = `<button style="float:right" id="nmc">Закрыть</button><h3>Проверка по нормам (${f.length})</h3>` + (f.length ? f.map((x) => `<div style="margin:4px 0;padding:4px;border-left:4px solid ${x.severity === "error" ? "#c62828" : x.severity === "warn" ? "#ef6c00" : "#1976d2"}"><b>${x.severity === "error" ? "ОШИБКА" : x.severity === "warn" ? "внимание" : "заметка"}</b> · ${x.message}<div style="color:#666">${x.rule}</div></div>`).join("") : "Замечаний нет.");
+  document.body.appendChild(w); w.querySelector<HTMLButtonElement>("#nmc")!.onclick = () => w.remove();
+};
+$<HTMLSelectElement>("#dp").onchange = (ev) => {
+  const v = (ev.target as HTMLSelectElement).value; (ev.target as HTMLSelectElement).value = ""; if (!v) return;
+  window.open(v === "dxf" ? "/api/plan.dxf" : v === "panel" ? "/api/panel.svg" : v === "csv" ? "/api/cables.csv" : `/api/drawings/${v}`, "_blank");
+}; $<HTMLButtonElement>("#bm").onclick = showBill; showTotals();
   $<HTMLButtonElement>("#und").onclick = () => void post("/api/undo"); $<HTMLButtonElement>("#red").onclick = () => void post("/api/redo"); $<HTMLButtonElement>("#fit").onclick = fit;
   $<HTMLInputElement>("#uf").onchange = (e) => {
     const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;

@@ -157,3 +157,39 @@ describe("вода и отопление", () => {
     expect(() => routePipes(new Store().project)).toThrow(/стояк/);
   });
 });
+
+import { tileLayout, checkProject, panelCalc, sizeCircuit, drawingPackageHtml, toDxf } from "../src/index.js";
+function roomProject() {
+  const s = new Store();
+  const W = (id: string, a: [number, number], b: [number, number]) => ({ op: "add" as const, collection: "walls" as const, element: { id, a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 100 } });
+  s.apply([W("a", [0, 0], [3000, 0]), W("b", [3000, 0], [3000, 2000]), W("c", [3000, 2000], [0, 2000]), W("d", [0, 2000], [0, 0]),
+    { op: "add", collection: "rooms", element: { id: "r", name: "Ванная", walls: ["a", "b", "c", "d"], outline: [{ x: 0, y: 0 }, { x: 3000, y: 0 }, { x: 3000, y: 2000 }, { x: 0, y: 2000 }] } }]);
+  return s;
+}
+describe("плитка, нормы, щит, чертежи", () => {
+  it("раскладка плитки 600×600 в 3×2 м: от угла 5×4 с подрезкой", () => {
+    const t = tileLayout(roomProject().project, "r", { w: 600, h: 600, joint: 0, start: "corner", reservePct: 10 });
+    expect(t.full).toBe(15); expect(t.cut).toBe(5); expect(t.withReserve).toBe(Math.ceil(20 * 1.1));
+    const c = tileLayout(roomProject().project, "r", { w: 600, h: 600, joint: 2, start: "center" });
+    expect(c.cut).toBeGreaterThan(0);
+  });
+  it("щит: автомат подбирается по мощности", () => {
+    expect(sizeCircuit(3.5).breakerA).toBe(20); expect(sizeCircuit(7.2).breakerA).toBe(40);
+    const s = roomProject(); s.apply([{ op: "add", collection: "circuits", element: { id: "K1", name: "Розетки", kw: 3.5, breakerA: 10, curve: "C", cable: "ВВГнг(А)-LS 3×2,5" } }]);
+    const calc = panelCalc(s.project); expect(calc.warnings.length).toBe(1); expect(calc.phases).toBe(1);
+  });
+  it("нормы: автомат больше кабеля и розетка у ванны — ошибки", () => {
+    const s = roomProject();
+    s.apply([{ op: "add", collection: "circuits", element: { id: "K1", name: "Розетки", kw: 3, breakerA: 32, curve: "C", cable: "ВВГнг(А)-LS 3×2,5" } },
+      { op: "add", collection: "devices", element: { id: "b", type: "bath", host: { wall: "a", offset: 1000, z: 300, room: "r" } } },
+      { op: "add", collection: "devices", element: { id: "s", type: "socket", circuit: "K1", host: { wall: "a", offset: 1100, z: 300, room: "r" } } }]);
+    const f = checkProject(s.project);
+    expect(f.some((x) => x.severity === "error" && /автомат/.test(x.message))).toBe(true);
+    expect(f.some((x) => x.severity === "error" && /0,6 м/.test(x.message))).toBe(true);
+  });
+  it("комплекты чертежей и DXF формируются", () => {
+    const s = roomProject();
+    for (const r of ["electrician", "plumber", "tiler", "doors", "all"] as const) expect(drawingPackageHtml(s.project, r)).toContain("<svg");
+    expect(toDxf(s.project)).toContain("WALLS");
+  });
+});

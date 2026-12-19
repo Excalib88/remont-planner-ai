@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COLLECTIONS, billOfMaterials, billToCsv, cableTotals, routeCircuit, routePipes, pipeTotals, devicePos, polygonArea, renderPlanSvg, wallLength, type Op, type Project, type Store } from "@rpai/core";
+import { COLLECTIONS, billOfMaterials, billToCsv, cableTotals, routeCircuit, routePipes, pipeTotals, checkProject, panelCalc, panelSvg, tileLayout, tileLayoutSvg, drawingPackageHtml, toDxf, cableJournalCsv, devicePos, polygonArea, renderPlanSvg, wallLength, type Op, type Project, type Store } from "@rpai/core";
 
 export interface ToolDef {
   name: string;
@@ -193,6 +193,11 @@ export const tools: ToolDef[] = [
     shape: { csv: z.boolean().default(false) },
     run: (s, a) => { const b = billOfMaterials(s.project); return a.csv ? { csv: billToCsv(b) } : { lines: b }; },
   },
+  { name: "check_norms", readOnly: true, description: "Проверка проекта по нормам: автоматы и кабели, число розеток по периметру, влажные зоны, высоты, диаметры канализации. Возвращает список замечаний (error/warn/info).", shape: {}, run: (s) => ({ findings: checkProject(s.project) }) },
+  { name: "panel_calc", readOnly: true, description: "Расчёт щита: ток и автомат по цепям, кабель, УЗО/диф, фазы, ввод с коэффициентом спроса. svg=true — однолинейная схема, csv=true — кабельный журнал.", shape: { svg: z.boolean().default(false), csv: z.boolean().default(false) }, run: (s, a) => { const c = panelCalc(s.project); return { calc: c, ...(a.svg ? { svg: panelSvg(c) } : {}), ...(a.csv ? { csv: cableJournalCsv(s.project, c) } : {}) }; } },
+  { name: "tile_layout", readOnly: true, description: "Раскладка плитки в комнате: размер плитки, шов, старт от центра/угла/двери; возвращает число целых и подрезанных плиток, с запасом, а svg=true — чертёж.", shape: { room: z.string(), w: z.number().default(600), h: z.number().default(600), joint: z.number().default(2), start: z.enum(["center", "corner", "door"]).default("center"), angle: z.union([z.literal(0), z.literal(45)]).default(0), svg: z.boolean().default(false) }, run: (s, a) => { const t = tileLayout(s.project, a.room, { w: a.w, h: a.h, joint: a.joint, start: a.start, angle: a.angle }); const { cells: _c, outline: _o, ...rest } = t; return { ...rest, ...(a.svg ? { svg: tileLayoutSvg(s.project, t) } : {}) }; } },
+  { name: "drawing_package", readOnly: true, description: "Печатный комплект чертежей для специалиста (HTML-листы с планами, ведомостями, схемой щита, раскладкой плитки). role: electrician | plumber | tiler | doors | all.", shape: { role: z.enum(["electrician", "plumber", "tiler", "doors", "all"]) }, run: (s, a) => ({ html: drawingPackageHtml(s.project, a.role) }) },
+  { name: "export_dxf", readOnly: true, description: "Экспорт плана в DXF (слои WALLS, DOORS, WINDOWS, ELECTRIC, PLUMBING, HEATING, CABLES, PIPE_*).", shape: {}, run: (s) => ({ dxf: toDxf(s.project) }) },
   { name: "undo", description: "Отменить последнюю правку.", shape: {}, run: (s) => ({ undone: s.undo() }) },
   { name: "redo", description: "Повторить отменённую правку.", shape: {}, run: (s) => ({ redone: s.redo() }) },
   { name: "history", readOnly: true, description: "Журнал правок.", shape: {}, run: (s) => ({ history: s.history() }) },

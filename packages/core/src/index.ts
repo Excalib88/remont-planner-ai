@@ -9,3 +9,7 @@ export * from "./solid3d.js";
 export * from "./electric.js";
 export * from "./devices.js";
 export * from "./quantities.js";
+export * from "./tiles.js";
+export * from "./norms.js";
+export * from "./panel.js";
+export * from "./drawings.js";
