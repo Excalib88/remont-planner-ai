@@ -2,6 +2,7 @@ import type { Project, Item, Pt, Room } from "./schema.js";
 import { inferKind } from "./devices.js";
 import { polygonArea } from "./geometry.js";
 import { checkProject } from "./norms.js";
+import { devicePos } from "./render2d.js";
 
 /** База знаний для аудита («прожарки») планировки. Правило = требование + источник + как исправить; у части правил есть автоматическая проверка геометрии, остальные идут ручным чек-листом.
  *  ВАЖНО: ссылки на своды правил даны на документ целиком; пункты и числа сверяйте с действующей редакцией — они не заменяют проект и согласование. */
@@ -23,6 +24,9 @@ const R = (id: string, topic: Topic, kind: KbRule["kind"], severity: Sev, title:
 export const KB: KbRule[] = [
   R("PASS-01", "Проходы и габариты", "эргономика", "warn", "Основной проход", "Свободный проход между мебелью и стенами не менее 700–900 мм, у главных маршрутов — ближе к 900–1000.", "Меньше — приходится протискиваться, нельзя пронести крупные вещи.", "Сдвиньте мебель или уберите предмет, освободите проход.", "Эргономика жилища; СП 54.13330 (общие требования к жилым помещениям)", true),
   R("PASS-02", "Двери и окна", "эргономика", "error", "Дверь не должна упираться в мебель", "В зоне открывания двери (радиус = ширина полотна) нет мебели.", "Дверь не откроется полностью или бьёт по предметам.", "Переставьте предмет, смените сторону петель или тип двери (раздвижная).", "Эргономика; монтаж дверей", true),
+  R("PASS-04", "Проходы и габариты", "практика", "error", "Предметы пересекаются", "Два предмета не занимают один и тот же объём (в плане и по высоте); стулья и техника на столе допускаются.", "Предметы, поставленные друг в друга, нельзя собрать и использовать.", "Сдвиньте один из предметов.", "Практика проектирования", true),
+  R("EL-06", "Электрика", "практика", "warn", "Розетка у техники без удлинителя", "У компьютера, мониторов, принтера, ноутбука и роутера розетка в пределах ~1,0–1,2 м, чтобы не пользоваться удлинителем.", "Удлинители и тройники — типичная причина перегрева и пожаров.", "Добавьте розетку у рабочего места или сдвиньте технику.", "ПУЭ (общие требования); практика", true),
+  R("ERG-01", "Спальня и гостиная", "эргономика", "warn", "Рабочее место за компьютером", "Столешница 720–760 мм, глубина ≥ 600 (с двумя мониторами ≥ 700), под столом место для ног ≥ 500 мм в глубину, за стулом ≥ 900 от края стола до препятствия, экран на расстоянии 500–750 мм от глаз, окно сбоку, не за спиной и не в экран.", "Утомляемость, осанка, блики.", "Поправьте размеры стола и расстановку; монитор на уровне глаз.", "Эргономика рабочего места; СанПиН 1.2.3685-21", true),
   R("PASS-03", "Проходы и габариты", "практика", "info", "Шкаф: зона открывания", "Перед распашным шкафом свободно 800–900 мм (раздвижным — 600–700).", "Иначе не открыть дверцы и ящики.", "Перенесите шкаф или замените двери на раздвижные.", "Эргономика", true),
   R("DOOR-01", "Двери и окна", "норма", "warn", "Ширина дверей", "Межкомнатные двери не уже 700–800 мм, санузел — не менее 600–700 мм, входная — 900 мм (проём в свету).", "Узкие двери неудобны и мешают заносить мебель, коляски, инвалидные кресла.", "Увеличьте проём или выберите полотно шире.", "СП 54.13330; СП 59.13330 (доступность)", true),
   R("WIN-01", "Двери и окна", "норма", "warn", "Естественный свет в жилых комнатах и кухне", "У жилых комнат и кухни есть окно.", "Требование к естественному освещению и инсоляции жилых помещений.", "Добавьте окно или переименуйте помещение (кладовая, гардероб).", "СП 52.13330; СанПиН 1.2.3685-21; СП 54.13330", true),
@@ -68,58 +72,77 @@ function segDist(p: Pt, a: Pt, b: Pt) { const vx = b.x - a.x, vy = b.y - a.y, l2
 const FLOORED = (it: Item) => (it.z ?? 0) < 500; // стоит на полу (настенные шкафы и зеркала не мешают проходу)
 const IGNORE = new Set(["mirror", "wall_cabinet", "hood", "tv", "ladder", "swing"]);
 
+/** Контуры комнат, функция «в какой комнате точка» и контуры предметов с ориентацией «лицом от ближайшей стены» (как в 3D). */
+export function layout(p: Project, items: Item[]) {
+  const edges: [Pt, Pt][] = []; for (const r of p.rooms) if (r.outline) for (let i = 0; i < r.outline.length; i++) edges.push([r.outline[i]!, r.outline[(i + 1) % r.outline.length]!]);
+  const roomOf = (pt: Pt): Room | undefined => p.rooms.find((r) => r.outline && pip(pt, r.outline));
+  const polys: Poly[] = items.map((it) => {
+    const kind = it.kind ?? inferKind(it.name, it.z, it.h), th0 = rad(it.rot ?? 0);
+    const rx0 = { x: Math.cos(th0), y: Math.sin(th0) }, fz0 = { x: -Math.sin(th0), y: Math.cos(th0) };
+    let best = 1e12, n = { x: 0, y: 1 };
+    for (const [a, b] of edges) { const dd = segDist(it.pos, a, b); if (dd < best) { best = dd; const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((it.pos.x - a.x) * vx + (it.pos.y - a.y) * vy) / l2)), cx = a.x + vx * t, cy = a.y + vy * t, l = Math.hypot(it.pos.x - cx, it.pos.y - cy) || 1; n = { x: (it.pos.x - cx) / l, y: (it.pos.y - cy) / l }; } }
+    // «лицо» — та из четырёх сторон габарита, что смотрит дальше всего от ближайшей стены; сам габарит остаётся как в плане (w вдоль rot, d поперёк)
+    const cands = [fz0, { x: -fz0.x, y: -fz0.y }, rx0, { x: -rx0.x, y: -rx0.y }]; let f = fz0, bd = -2;
+    for (const c of cands) { const dp = c.x * n.x + c.y * n.y; if (dp > bd + 1e-6) { bd = dp; f = c; } }
+    const alongFz = Math.abs(f.x * fz0.x + f.y * fz0.y) > 0.5, rx = { x: -f.y, y: f.x }, w = alongFz ? it.w : it.d, d = alongFz ? it.d : it.w;
+    return { pts: rectPoly(it.pos, w, d, rx, f), item: it, kind, f, rx, w, d };
+  });
+  return { edges, roomOf, polys };
+}
+export function overlaps(a: Pt[], b: Pt[]): boolean {
+  const axes = (poly: Pt[]) => poly.map((q, i) => { const n = poly[(i + 1) % poly.length]!; return { x: -(n.y - q.y), y: n.x - q.x }; });
+  for (const ax of [...axes(a), ...axes(b)]) { const pr = (poly: Pt[]) => poly.map((q) => q.x * ax.x + q.y * ax.y), pa = pr(a), pb = pr(b); if (Math.max(...pa) <= Math.min(...pb) + 1 || Math.max(...pb) <= Math.min(...pa) + 1) return false; }
+  return true;
+}
+
 export function audit(p: Project): Audit {
   const f: AuditFinding[] = [], rules = new Map(KB.map((r) => [r.id, r]));
   const add = (id: string, message: string, ref?: string, sev?: Sev) => { const r = rules.get(id)!; f.push({ ruleId: id, topic: r.topic, severity: sev ?? r.severity, title: r.title, message, ...(ref ? { ref } : {}), fix: r.fix, source: r.source }); };
   const items = p.items.filter((i) => i.stage !== "demolition");
-  // ориентация: «перед» смотрит от ближайшей стены, как в 3D
-  const edges: [Pt, Pt][] = []; for (const r of p.rooms) if (r.outline) for (let i = 0; i < r.outline.length; i++) edges.push([r.outline[i]!, r.outline[(i + 1) % r.outline.length]!]);
-  const roomOf = (pt: Pt): Room | undefined => p.rooms.find((r) => r.outline && pip(pt, r.outline));
-  const polys: Poly[] = items.map((it) => {
-    const kind = it.kind ?? inferKind(it.name, it.z, it.h), swap = kind === "bed" && it.w > it.d;
-    let th = rad((it.rot ?? 0) + (swap ? 90 : 0)), bk = 0, bd = -2, best = 1e12, n = { x: 0, y: 1 };
-    for (const [a, b] of edges) { const dd = segDist(it.pos, a, b); if (dd < best) { best = dd; const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((it.pos.x - a.x) * vx + (it.pos.y - a.y) * vy) / l2)), cx = a.x + vx * t, cy = a.y + vy * t, l = Math.hypot(it.pos.x - cx, it.pos.y - cy) || 1; n = { x: (it.pos.x - cx) / l, y: (it.pos.y - cy) / l }; } }
-    for (let k = 0; k < 4; k++) { const a2 = th + (k * Math.PI) / 2, dp = -Math.sin(a2) * n.x + Math.cos(a2) * n.y; if (dp > bd + 1e-6) { bd = dp; bk = k; } }
-    th += (bk * Math.PI) / 2;
-    const fz = { x: -Math.sin(th), y: Math.cos(th) }, rx = { x: Math.cos(th), y: Math.sin(th) }, w = it.w, d = it.d;
-    return { pts: rectPoly(it.pos, w, d, rx, fz), item: it, kind, f: fz, rx, w, d };
-  });
+  const { edges, roomOf, polys } = layout(p, items);
   const blockers = (self: Poly) => polys.filter((q) => q !== self && FLOORED(q.item) && !IGNORE.has(q.kind));
-  const clearance = (o: Pt, dir: Pt, self: Poly, max = 1500): number => {
+  const clearance = (o: Pt, dir: Pt, self: Poly, max = 1500, skip?: (q: Poly) => boolean): number => {
     let m = max; const segs: [Pt, Pt][] = [...edges];
-    for (const q of blockers(self)) for (let i = 0; i < q.pts.length; i++) segs.push([q.pts[i]!, q.pts[(i + 1) % q.pts.length]!]);
+    for (const q of blockers(self)) if (!skip?.(q)) for (let i = 0; i < q.pts.length; i++) segs.push([q.pts[i]!, q.pts[(i + 1) % q.pts.length]!]);
     for (const [a, b] of segs) { const t = rayHit({ x: o.x + dir.x * 2, y: o.y + dir.y * 2 }, dir, a, b); if (t !== null && t < m) m = t; }
     return Math.max(0, m);
   };
-  const front = (q: Poly) => { const o0 = { x: q.item.pos.x + q.f.x * q.d / 2, y: q.item.pos.y + q.f.y * q.d / 2 }; let m = 1e9; for (const s of [-0.35, 0, 0.35]) m = Math.min(m, clearance({ x: o0.x + q.rx.x * q.w * s, y: o0.y + q.rx.y * q.w * s }, q.f, q)); return Math.round(m); };
-  const side = (q: Poly, sgn: 1 | -1) => { const o0 = { x: q.item.pos.x + q.rx.x * sgn * q.w / 2, y: q.item.pos.y + q.rx.y * sgn * q.w / 2 }; let m = 1e9; for (const s of [-0.3, 0, 0.3]) m = Math.min(m, clearance({ x: o0.x + q.f.x * q.d * s, y: o0.y + q.f.y * q.d * s }, { x: q.rx.x * sgn, y: q.rx.y * sgn }, q)); return Math.round(m); };
+  const front = (q: Poly, skip?: (q: Poly) => boolean) => { const o0 = { x: q.item.pos.x + q.f.x * q.d / 2, y: q.item.pos.y + q.f.y * q.d / 2 }; let m = 1e9; for (const s of [-0.35, 0, 0.35]) m = Math.min(m, clearance({ x: o0.x + q.rx.x * q.w * s, y: o0.y + q.rx.y * q.w * s }, q.f, q, 1500, skip)); return Math.round(m); };
+  const side = (q: Poly, sgn: 1 | -1, skip?: (q: Poly) => boolean) => { const o0 = { x: q.item.pos.x + q.rx.x * sgn * q.w / 2, y: q.item.pos.y + q.rx.y * sgn * q.w / 2 }; let m = 1e9; for (const s of [-0.25, 0, 0.25]) m = Math.min(m, clearance({ x: o0.x + q.f.x * q.d * s, y: o0.y + q.f.y * q.d * s }, { x: q.rx.x * sgn, y: q.rx.y * sgn }, q, 1500, skip)); return Math.round(m); };
   const nm = (q: Poly) => q.item.name || q.kind;
+  const small = (q: Poly) => ["chair", "stool", "armchair", "pouf"].includes(q.kind) || !q.item.name || /стул|табурет|кресл/i.test(q.item.name);
   const need: Record<string, [string, number, number]> = { toilet: ["WC-01", 600, 800], toilet_wall: ["WC-01", 600, 800], sink: ["WC-02", 700, 800], sink_pedestal: ["WC-02", 700, 800], sink_wall: ["WC-02", 700, 800], sink_vessel: ["WC-02", 700, 800], sink_counter: ["WC-02", 700, 800], shower: ["WC-03", 600, 700], wardrobe: ["PASS-03", 700, 900], desk: ["DESK-01", 650, 800], kitchen_base: ["KIT-01", 900, 1100], kitchen_sink: ["KIT-01", 900, 1100], kitchen_hob: ["KIT-01", 900, 1100] };
   const doneKitchen = new Set<string>();
   for (const q of polys) {
-    const rule = need[q.kind]; if (!rule || !FLOORED(q.item) || q.item.stage === "existing" && q.kind === "shaft") continue;
+    const rule = need[q.kind]; if (!rule || !FLOORED(q.item) || (q.kind.startsWith("kitchen") && Math.min(q.item.w, q.item.d) < 300) || q.item.stage === "existing" && q.kind === "shaft") continue;
     if (q.kind.startsWith("kitchen") && (q.item.z ?? 0) > 100) continue;
-    const c = front(q); const [id, min, good] = rule;
+    const c = front(q, q.kind === "desk" || q.kind === "table" ? (x) => small(x) || /системн|монитор|ноутбук|принтер/i.test(x.item.name) : undefined); const [id, min, good] = rule;
     if (c < min) add(id, `${nm(q)}: перед прибором/мебелью свободно ${c} мм, нужно не менее ${min} (комфортно ${good}).`, q.item.id, c < min * 0.7 ? "error" : undefined);
     if (q.kind.startsWith("kitchen") && !doneKitchen.has(q.item.id)) doneKitchen.add(q.item.id);
   }
   // унитаз: от оси до стены/прибора с обеих сторон ≥ 350
   for (const q of polys) if (q.kind === "toilet" || q.kind === "toilet_wall") { const l = side(q, 1) + q.w / 2, r = side(q, -1) + q.w / 2; const m = Math.min(l, r); if (m < 350) add("WC-01", `${nm(q)}: от оси унитаза до стены/прибора ${Math.round(m)} мм, нужно не менее 350–400.`, q.item.id); }
   // ванна: подход с длинной стороны
-  for (const q of polys) if (q.kind === "bath") { const a = side(q, 1), b = side(q, -1), m = Math.max(a, b), longSideAlongX = q.w < q.d; void longSideAlongX; if (m < 600) add("WC-03", `${nm(q)}: свободный подход к ванне ${m} мм, нужно не менее 700.`, q.item.id); }
+  for (const q of polys) if (q.kind === "bath") { const m = q.d <= q.w ? front(q) : Math.max(side(q, 1), side(q, -1)); if (m < 600) add("WC-03", `${nm(q)}: свободный подход к ванне ${m} мм, нужно не менее 700.`, q.item.id, m < 700 && m >= 600 ? "info" : undefined); else if (m < 700) add("WC-03", `${nm(q)}: подход к ванне ${m} мм — допустимо, удобнее 700.`, q.item.id, "info"); }
   // кровать: подходы с длинных сторон
   for (const q of polys) if (q.kind === "bed") {
     const a = side(q, 1), b = side(q, -1), dbl = Math.min(q.item.w, q.item.d) >= 1300, lo = Math.min(a, b), hi = Math.max(a, b);
-    if (dbl && lo < 600) add("BED-01", `${nm(q)} (двуспальная): подход с одной стороны ${lo} мм, нужно 600–700 с каждой.`, q.item.id, hi >= 600 ? "info" : "warn");
+    if (dbl && lo < 590) add("BED-01", `${nm(q)} (двуспальная): подход с одной стороны ${lo} мм, нужно 600–700 с каждой.`, q.item.id, hi >= 600 ? "info" : "warn");
     if (!dbl && hi < 600) add("BED-01", `${nm(q)}: к кровати нет подхода (${hi} мм), нужно хотя бы с одной стороны 600.`, q.item.id);
   }
   // стол: вокруг 800/600
-  for (const q of polys) if (q.kind === "table" || q.kind === "table_round") { const sides = [side(q, 1), side(q, -1), front(q), clearance({ x: q.item.pos.x - q.f.x * q.d / 2, y: q.item.pos.y - q.f.y * q.d / 2 }, { x: -q.f.x, y: -q.f.y }, q)]; const m = Math.min(...sides); if (q.item.w >= 700 && m < 600) add("DIN-01", `${nm(q)}: вокруг стола минимум ${m} мм до стены/мебели, нужно 800–900 (хотя бы 600).`, q.item.id, "info"); }
+  const chairs = (x: Poly) => small(x);
+  for (const q of polys) if (q.kind === "table" || q.kind === "table_round") { const back = clearance({ x: q.item.pos.x - q.f.x * q.d / 2, y: q.item.pos.y - q.f.y * q.d / 2 }, { x: -q.f.x, y: -q.f.y }, q, 1500, chairs); const sides = [side(q, 1, chairs), side(q, -1, chairs), front(q, chairs), back]; const m = Math.min(...sides); if (Math.min(q.item.w, q.item.d) < 750) continue; if (m < 600) add("DIN-01", `${nm(q)}: вокруг стола минимум ${m} мм до стены/мебели (без учёта стульев), нужно 800–900 (хотя бы 600).`, q.item.id, "info"); else if (m < 800) add("DIN-01", `${nm(q)}: вокруг стола ${m} мм — допустимо, удобнее 800–900.`, q.item.id, "info"); }
   // рабочий треугольник
   for (const r of p.rooms) {
     const inR = polys.filter((q) => r.outline && pip(q.item.pos, r.outline)), s = inR.find((q) => q.kind === "kitchen_sink"), h = inR.find((q) => q.kind === "kitchen_hob"), fr = inR.find((q) => q.kind === "fridge");
     if (s && h) { const g = Math.hypot(s.item.pos.x - h.item.pos.x, s.item.pos.y - h.item.pos.y) - (s.w + h.w) / 2; if (g < 400) add("KIT-03", `Мойка и плита: между ними ${Math.round(Math.max(0, g))} мм столешницы, нужно не менее 400 (лучше 600).`, s.item.id); }
-    if (s && h && fr) { const d = (a: Poly, b: Poly) => Math.hypot(a.item.pos.x - b.item.pos.x, a.item.pos.y - b.item.pos.y), L = [d(s, h), d(h, fr), d(fr, s)], sum = L[0]! + L[1]! + L[2]!; if (Math.min(...L) < 1000 || Math.max(...L) > 2900 || sum > 8000 || sum < 3400) add("KIT-02", `Рабочий треугольник в «${r.name}»: стороны ${L.map((x) => Math.round(x)).join(" / ")} мм, сумма ${Math.round(sum)} мм (норма 3600–6600, до 8000 в больших кухнях).`, s.item.id); }
+    if (s && h && fr) {
+      const d = (a: Poly, b: Poly) => Math.hypot(a.item.pos.x - b.item.pos.x, a.item.pos.y - b.item.pos.y), L = [d(s, h), d(h, fr), d(fr, s)], sum = L[0]! + L[1]! + L[2]!;
+      const area2 = Math.abs((h.item.pos.x - s.item.pos.x) * (fr.item.pos.y - s.item.pos.y) - (fr.item.pos.x - s.item.pos.x) * (h.item.pos.y - s.item.pos.y)), linear = area2 < 0.12 * Math.max(...L) ** 2;
+      if (linear) { const span = Math.max(...L), sinkMid = d(s, h) < span && d(s, fr) < span; if (!sinkMid) add("KIT-02", `Линейная кухня в «${r.name}»: мойка должна стоять между плитой и холодильником (сейчас крайняя).`, s.item.id); else if (span > 4000) add("KIT-02", `Линейная кухня в «${r.name}»: расстояние между плитой и холодильником ${Math.round(span)} мм, больше 4 м — лишние шаги.`, s.item.id, "info"); }
+      else if (Math.min(...L) < 1000 || Math.max(...L) > 2900 || sum > 8000 || sum < 3400) add("KIT-02", `Рабочий треугольник в «${r.name}»: стороны ${L.map((x) => Math.round(x)).join(" / ")} мм, сумма ${Math.round(sum)} мм (норма 3600–6600, до 8000 в больших кухнях).`, s.item.id);
+    }
   }
   // дверной размах
   for (const o of p.openings) if (o.kind === "door") {
@@ -129,7 +152,8 @@ export function audit(p: Project): Audit {
       if (!FLOORED(q.item) || IGNORE.has(q.kind)) continue;
       const room = p.rooms.find((r) => r.outline && r.walls.includes(o.wall) && pip(q.item.pos, r.outline) && (!o.room || r.id === o.room)); if (!room) continue;
       const samp = [...q.pts, ...q.pts.map((a, i) => ({ x: (a.x + q.pts[(i + 1) % 4]!.x) / 2, y: (a.y + q.pts[(i + 1) % 4]!.y) / 2 }))];
-      if (samp.some((s) => Math.hypot(s.x - hp.x, s.y - hp.y) < o.width * 0.95 && Math.abs((s.x - hp.x) * -dy + (s.y - hp.y) * dx) > 80)) add("PASS-02", `Дверь ${o.id} (${o.width} мм) ${o.room ? "" : "— если она открывается в эту комнату, "}упирается в «${nm(q)}» в комнате «${room.name}».`, o.id, o.room ? undefined : "warn");
+      const ld = { x: hs ? dx : -dx, y: hs ? dy : -dy };
+      if (samp.some((s) => Math.hypot(s.x - hp.x, s.y - hp.y) < o.width * 0.95 && Math.abs((s.x - hp.x) * -dy + (s.y - hp.y) * dx) > 80 && (s.x - hp.x) * ld.x + (s.y - hp.y) * ld.y > -50)) add("PASS-02", `Дверь ${o.id} (${o.width} мм) ${o.room ? "" : "— если она открывается в эту комнату, "}упирается в «${nm(q)}» в комнате «${room.name}».`, o.id, o.room ? undefined : "warn");
     }
   }
   // двери: ширина
@@ -144,7 +168,41 @@ export function audit(p: Project): Audit {
     if (kitchen && !/гостин/i.test(n) && area < 8) add("ROOM-01", `«${r.name}»: ${area.toFixed(1)} м² меньше 8 м².`, r.id, area < 5 ? "error" : "warn");
     const hh = Math.max(...r.walls.map((id) => p.walls.find((w) => w.id === id)?.height ?? 2700), 0); if (!wet && hh && hh < 2500) add("ROOM-02", `«${r.name}»: высота стен ${hh} мм меньше 2500.`, r.id);
     // выключатель у двери
-    for (const o of p.openings.filter((x) => x.kind === "door" && r.walls.includes(x.wall))) { const w = p.walls.find((x) => x.id === o.wall)!, L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y), cx = w.a.x + ((w.b.x - w.a.x) / L) * (o.offset + o.width / 2), cy = w.a.y + ((w.b.y - w.a.y) / L) * (o.offset + o.width / 2); const sw = p.devices.filter((d) => ["switch", "passthrough"].includes(d.type) && "wall" in d.host && (d.host.room ? d.host.room === r.id : true)); const near = sw.some((d) => { const dw = p.walls.find((x) => x.id === (d.host as { wall: string }).wall); if (!dw) return false; const dl = Math.hypot(dw.b.x - dw.a.x, dw.b.y - dw.a.y), px = dw.a.x + ((dw.b.x - dw.a.x) / dl) * (d.host as { offset: number }).offset, py = dw.a.y + ((dw.b.y - dw.a.y) / dl) * (d.host as { offset: number }).offset; return Math.hypot(px - cx, py - cy) < 1600; }); if (sw.length && !near && !wet) add("EL-03", `«${r.name}»: у двери ${o.id} нет выключателя в радиусе 1,6 м.`, o.id, "info"); }
+    for (const o of p.openings.filter((x) => x.kind === "door" && r.walls.includes(x.wall) && (!x.room || x.room === r.id))) { const w = p.walls.find((x) => x.id === o.wall)!, L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y), cx = w.a.x + ((w.b.x - w.a.x) / L) * (o.offset + o.width / 2), cy = w.a.y + ((w.b.y - w.a.y) / L) * (o.offset + o.width / 2); const sw = p.devices.filter((d) => ["switch", "passthrough"].includes(d.type) && "wall" in d.host && (d.host.room ? d.host.room === r.id : true)); const near = sw.some((d) => { const dw = p.walls.find((x) => x.id === (d.host as { wall: string }).wall); if (!dw) return false; const dl = Math.hypot(dw.b.x - dw.a.x, dw.b.y - dw.a.y), px = dw.a.x + ((dw.b.x - dw.a.x) / dl) * (d.host as { offset: number }).offset, py = dw.a.y + ((dw.b.y - dw.a.y) / dl) * (d.host as { offset: number }).offset; return Math.hypot(px - cx, py - cy) < 1600; }); if (sw.length && !near && !wet) add("EL-03", `«${r.name}»: у двери ${o.id} нет выключателя в радиусе 1,6 м.`, o.id, "info"); }
+  }
+  // пересечения предметов
+  const inRoomOf = (q: Poly) => roomOf(q.item.pos)?.id ?? "";
+  for (let i = 0; i < polys.length; i++) for (let j = i + 1; j < polys.length; j++) {
+    const a = polys[i]!, b = polys[j]!; if (small(a) || small(b) || inRoomOf(a) !== inRoomOf(b)) continue;
+    const isT = (x: Poly) => ["table", "table_round", "desk"].includes(x.kind), under = (t: Poly, o: Poly) => isT(t) && (o.item.z ?? 0) < 100 && o.item.h < t.item.h; if (under(a, b) || under(b, a)) continue; // под столом: системный блок, тумба
+    const a0 = a.item.z ?? 0, a1 = a0 + a.item.h, b0 = b.item.z ?? 0, b1 = b0 + b.item.h; if (a1 - 10 <= b0 || b1 - 10 <= a0) continue;
+    if (overlaps(a.pts, b.pts)) add("PASS-04", `«${nm(a)}» и «${nm(b)}» пересекаются${roomOf(a.item.pos) ? ` в комнате «${roomOf(a.item.pos)!.name}»` : ""}.`, a.item.id);
+  }
+  // техника и розетки
+  const powered = /монитор|компьютер(?!н.* стул)|системн|принтер|ноутбук|роутер/i, wallMap = new Map(p.walls.map((w) => [w.id, w]));
+  const socks = p.devices.filter((d) => d.type.startsWith("socket")).map((d) => ({ d, pos: devicePos(d, wallMap) })).filter((x) => x.pos);
+  for (const q of polys) if (powered.test(q.item.name) && !/стул/i.test(q.item.name)) {
+    const rm = roomOf(q.item.pos); const near = socks.filter((x) => (!rm || (x.d.host as { room?: string }).room === rm.id)).map((x) => Math.hypot(x.pos!.x - q.item.pos.x, x.pos!.y - q.item.pos.y));
+    const m = near.length ? Math.min(...near) : Infinity;
+    if (m > 1200) add("EL-06", `«${nm(q)}»: ближайшая розетка в ${Number.isFinite(m) ? Math.round(m) + " мм" : "комнате не найдена"} — понадобится удлинитель.`, q.item.id);
+    else if (m > 1000) add("EL-06", `«${nm(q)}»: розетка в ${Math.round(m)} мм — на пределе, лучше ближе.`, q.item.id, "info");
+  }
+  // рабочее место за компьютером
+  for (const ch of polys.filter((x) => /компьютерн|офисн|рабоч.* стул/i.test(x.item.name))) {
+    const desk = polys.filter((x) => (x.kind === "table" || /стол|стенка/i.test(x.item.name)) && x.item.h < 900 && !small(x)).map((x) => { const v = { x: ch.item.pos.x - x.item.pos.x, y: ch.item.pos.y - x.item.pos.y }, fwd = v.x * x.f.x + v.y * x.f.y, lat = v.x * x.rx.x + v.y * x.rx.y; return { x, fwd, lat }; }).filter((c) => c.fwd > c.x.d / 2 - 100 && c.fwd < c.x.d / 2 + 700 && Math.abs(c.lat) < c.x.w / 2 + 100).sort((u, v) => u.fwd - v.fwd)[0];
+    if (!desk) { add("ERG-01", `Стул «${nm(ch)}» не стоит у стола — рабочее место не образовано.`, ch.item.id, "info"); continue; }
+    const d = desk.x, mons = polys.filter((m) => /монитор/i.test(m.item.name) && Math.abs(m.item.pos.x - d.item.pos.x) < d.w && Math.abs(m.item.pos.y - d.item.pos.y) < d.w);
+    if (d.item.h < 700 || d.item.h > 780) add("ERG-01", `Стол «${nm(d)}»: высота ${d.item.h} мм, для работы за компьютером нужно 720–760.`, d.item.id);
+    if (d.d < 600) add("ERG-01", `Стол «${nm(d)}»: глубина ${d.d} мм, для монитора нужно не менее 600 (с двумя мониторами лучше 700).`, d.item.id);
+    else if (mons.length > 1 && d.d < 700) add("ERG-01", `Стол «${nm(d)}»: два монитора на глубине ${d.d} мм — допустимо, но экраны будут ближе 500–600 мм; лучше 700 или кронштейны.`, d.item.id, "info");
+    const behind = clearance({ x: ch.item.pos.x, y: ch.item.pos.y }, d.f, ch, 3000, (q) => q === d); const fromEdge = Math.round(desk.fwd - d.d / 2 + behind);
+    if (fromEdge < 900) add("ERG-01", `За стулом «${nm(ch)}» от края стола свободно ${fromEdge} мм, нужно не менее 900, чтобы отодвинуться и встать.`, ch.item.id);
+    const wins = p.openings.filter((o) => o.kind === "window"), wallM = new Map(p.walls.map((w) => [w.id, w]));
+    for (const o of wins) {
+      const w = wallM.get(o.wall), rmC = roomOf(ch.item.pos); if (!w || !rmC || !rmC.walls.includes(o.wall) || o.room !== rmC.id) continue;
+      const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y), c = { x: w.a.x + ((w.b.x - w.a.x) / L) * (o.offset + o.width / 2), y: w.a.y + ((w.b.y - w.a.y) / L) * (o.offset + o.width / 2) }, v = { x: c.x - ch.item.pos.x, y: c.y - ch.item.pos.y }, dist = Math.hypot(v.x, v.y) || 1;
+      if ((v.x * -d.f.x + v.y * -d.f.y) / dist > 0.85 && dist < 2500) add("ERG-01", `Окно ${o.id} почти точно за монитором: контровой свет и блики; лучше окно сбоку, шторы или жалюзи.`, ch.item.id, "info");
+    }
   }
   // несущие стены
   for (const w of p.walls) if (w.loadBearing === "yes" && w.stage === "demolition") add("SAFE-01", `Стена ${w.id} несущая, но помечена к демонтажу.`, w.id);

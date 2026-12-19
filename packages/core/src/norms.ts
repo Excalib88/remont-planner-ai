@@ -7,7 +7,7 @@ export type Severity = "error" | "warn" | "info";
 export interface Finding { severity: Severity; rule: string; message: string; ref?: string }
 
 const SECTION_MAX_A: Record<string, number> = { "1,5": 16, "2,5": 25, "4": 32, "6": 40, "10": 55 };
-const WET = /ванн|санузел|туалет|душ|wc/i, KITCHEN = /кухн/i, LIVING = /спальн|гостин|комнат|детск|кабинет|зона|гардероб/i;
+const WET = /ванн|санузел|туалет|душ|wc/i, KITCHEN = /кухн/i, LIVING = /спальн|гостин|комнат|детск|кабинет|зона/i;
 
 function sectionOf(cable: string): string | null { const m = /×\s*([\d,]+)/.exec(cable); return m ? m[1]! : null; }
 
@@ -57,6 +57,6 @@ export function checkProject(p: Project): Finding[] {
   for (const d of p.devices) if (d.type === "toilet" && !p.pipes.some((x) => x.fixture === d.id && x.system === "sewer")) f.push({ severity: "info", rule: "Трассировка", message: `К унитазу ${d.id} не проложена канализация (запустите «Проложить трубы»)`, ref: d.id });
   // 7. общая мощность
   const kw = p.circuits.reduce((s, c) => s + c.kw, 0);
-  if (kw > 15) f.push({ severity: "warn", rule: "Расчёт ввода", message: `Суммарная установленная мощность ${kw.toFixed(1)} кВт; для 1 фазы (≈15 кВт) нужен коэффициент спроса или трёхфазный ввод`, ref: "panel" });
+  { const demand = kw * 0.5; if (demand > 15) f.push({ severity: "warn", rule: "Расчёт ввода (СП 256.1325800)", message: `Установленная мощность ${kw.toFixed(1)} кВт, с коэффициентом спроса 0,5 ≈ ${demand.toFixed(1)} кВт — больше 15 кВт однофазного ввода. Уточните выделенную мощность в технических условиях или планируйте трёхфазный ввод.`, ref: "panel" }); }
   return f;
 }
