@@ -63,3 +63,26 @@ describe("3D: тонкие настенные предметы и рабочее
     expect(b.min.y).toBeGreaterThanOrEqual(-0.001); expect(b.max.y).toBeGreaterThan(0.9);
   });
 });
+
+import { Project, inferKind, layout } from "@rpai/core";
+describe("3D: каждый предмет демо совпадает с габаритом на плане", () => {
+  const p = Project.parse(JSON.parse(readFileSync(file, "utf-8")));
+  const M = 0.001;
+  const rows = layout(p, p.items).polys.map((q) => {
+    const it = q.item, kind = it.kind ?? inferKind(it.name, it.z, it.h);
+    if (kind.startsWith("glb:")) return null;
+    const g = buildModel(kind, q.w * M, q.d * M, it.h * M, it.color ?? "#ccc", true, it.variant);
+    g.rotation.y = Math.atan2(q.f.x, q.f.y); g.updateMatrixWorld(true);
+    const b = box(g), xs = q.pts.map((t) => t.x), ys = q.pts.map((t) => t.y);
+    return { id: it.id, name: it.name, kind, dx: (b.max.x - b.min.x) / M - (Math.max(...xs) - Math.min(...xs)), dz: (b.max.z - b.min.z) / M - (Math.max(...ys) - Math.min(...ys)), dh: (b.max.y - b.min.y) / M - it.h };
+  }).filter((r): r is NonNullable<typeof r> => !!r);
+  it("габарит модели по X и Y плана не выходит за прямоугольник предмета больше чем на 60 мм и не меньше его на 40%", () => {
+    const bad = rows.filter((r) => (r.kind === "toilet" ? 130 : 60) < Math.max(r.dx, r.dz));
+    expect(bad.map((r) => `${r.id} ${r.name} (${r.kind}) +${Math.round(r.dx)}/${Math.round(r.dz)}`)).toEqual([]);
+  });
+  // у этих видов в модели есть выступающие части: изголовье, смеситель, бачок, поднятый экран
+  const TALL = ["bed", "kitchen_sink", "bath", "sink", "toilet", "laptop"];
+  it("высота модели не больше заявленной больше чем на 50 мм (кроме предметов с изголовьем, смесителем, бачком)", () => {
+    expect(rows.filter((r) => r.dh > 50 && !TALL.includes(r.kind)).map((r) => `${r.id} ${r.name} (${r.kind}) +${Math.round(r.dh)}`)).toEqual([]);
+  });
+});

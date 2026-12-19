@@ -57,6 +57,7 @@ export function deviceDiscipline(type: string): Discipline {
 /** Вид предмета по названию и положению: определяет, какая 3D-модель рисуется. */
 export function inferKind(name: string, z = 0, h = 0): string {
   const n = name.toLowerCase();
+  if (/^верхн|^антресол|^навесн|^шкаф над|^полка над/.test(n)) return "wall_cabinet"; // «Шкаф над плитой» — шкаф, а не плита
   if (/^монитор/.test(n)) return "monitor";
   if (/^системн|^пк$|^компьютер$|^пк /.test(n)) return "pc";
   if (/^ноутбук/.test(n)) return "laptop";
@@ -70,7 +71,9 @@ export function inferKind(name: string, z = 0, h = 0): string {
   if (/тв-тумба/.test(n)) return "tv_stand";
   if (/^тв|телевиз/.test(n)) return "tv";
   if (/холодил/.test(n)) return "fridge";
+  if (/выдвижн\S* вытяж|вытяж\S* выдвижн/.test(n)) return "hood_slider";
   if (/вытяж/.test(n)) return "hood";
+  if (/^штор|^тюль/.test(n)) return "curtain";
   if (/духов/.test(n)) return "oven";
   if (/свч|микроволн/.test(n)) return "microwave";
   if (/мойк/.test(n)) return "kitchen_sink";

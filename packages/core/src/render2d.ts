@@ -51,7 +51,8 @@ export function planLayers(p: Project): PlanLayer[] {
 
 /** 2D-план проекта в SVG для заданного вида (или всех слоёв, если вид не найден). Оси как в проекте: Y вниз. */
 export function planElements(p: Project, viewId?: string, opts: { grid?: boolean; hide?: string[] } = {}): { els: string[]; bounds: { x0: number; y0: number; w: number; h: number } } {
-  const view = p.views.find((v) => v.id === viewId);
+  // вид «all» всегда есть: все дисциплины и стадии, кроме демонтажа
+  const view = viewId === "all" ? { stages: ["existing", "rough", "finish", "furniture"], disciplines: ["arch", "electric", "water", "hvac", "finish", "furniture"] } : p.views.find((v) => v.id === viewId);
   const showStage = (s: string) => !view || view.stages.includes(s as never);
   const showDisc = (d: string) => !view || view.disciplines.includes(d as never);
   const hid = new Set(opts.hide ?? []);

@@ -1,5 +1,7 @@
+import { wallPoints, pointIssues } from "./devicecheck.js";
+import { curtainSpots, hasCurtain, isCurtain } from "./curtains.js";
 import type { Project, Item, Pt, Room } from "./schema.js";
-import { inferKind } from "./devices.js";
+import { inferKind, DEVICE_INFO } from "./devices.js";
 import { polygonArea } from "./geometry.js";
 import { checkProject } from "./norms.js";
 import { devicePos } from "./render2d.js";
@@ -32,6 +34,13 @@ export const KB: KbRule[] = [
   R("KIT-06", "Кухня", "практика", "warn", "Комплект кухонной техники", "На кухне есть холодильник, плита (варочная), духовка, микроволновка, посудомоечная машина и мойка.", "Без этого кухня неполная, и под технику не заложены розетки, вода и канализация.", "Добавьте недостающую технику в план и подведите коммуникации.", "Практика проектирования кухонь", true),
   R("PASS-03", "Проходы и габариты", "практика", "info", "Шкаф: зона открывания", "Перед распашным шкафом свободно 800–900 мм (раздвижным — 600–700).", "Иначе не открыть дверцы и ящики.", "Перенесите шкаф или замените двери на раздвижные.", "Эргономика", true),
   R("DOOR-01", "Двери и окна", "норма", "warn", "Ширина дверей", "Межкомнатные двери не уже 700–800 мм, санузел — не менее 600–700 мм, входная — 900 мм (проём в свету).", "Узкие двери неудобны и мешают заносить мебель, коляски, инвалидные кресла.", "Увеличьте проём или выберите полотно шире.", "СП 54.13330; СП 59.13330 (доступность)", true),
+  R("KIT-07", "Кухня", "практика", "warn", "Верхние шкафы над холодильником, мойкой и плитой", "Над холодильником (антресоль), над мойкой и над варочной панелью есть верхний шкаф; над плитой это шкаф со встроенной выдвижной вытяжкой.", "Пустая стена над техникой — потерянное место для хранения; над плитой вытяжка обязательна.", "Добавьте верхний шкаф (антресоль) над недостающим модулем.", "практика проектирования кухонь", true),
+  R("CURT-01", "Двери и окна", "практика", "warn", "Шторы на всех окнах", "У каждого окна есть штора шире проёма, у потолка до пола; нужны во всех комнатах, где есть окно.", "Без штор нет затемнения и приватности, а окно выглядит незаконченным.", "Нажмите «Шторы» или добавьте предмет «Штора» у окна.", "практика", true),
+  R("CURT-02", "Двери и окна", "эргономика", "warn", "Зазор от шторы до мебели", "Между шторой и диваном, кроватью, креслом или шкафом — небольшой зазор 20–100 мм: штору можно задвигать, и она не цепляется за мебель.", "Вплотную к шторе мебель мешает её задвигать; пересечение значит, что штора «внутри» мебели.", "Сдвиньте мебель от окна или штору ближе к стене.", "практика", true),
+  R("EL-07", "Электрика", "практика", "warn", "Розетки и выключатели: не в углу, не у проёма", "Центр точки не ближе 100 мм до угла комнаты и 70 мм до наличника, не в проёме; розетка не ниже 150 мм от пола. Под подоконником розетка допустима.", "Рамка упирается в стену или наличник, прибор нельзя нормально установить и подключить.", "Сдвиньте точку от угла/проёма.", "ПУЭ; практика монтажа", true),
+  R("EL-08", "Электрика", "практика", "warn", "Выключатель у двери — со стороны ручки", "Выключатель у двери стоит со стороны ручки (не петель) в 70–600 мм от проёма.", "Со стороны петель дверь закрывает выключатель, и к нему идут в темноте через комнату.", "Перенесите выключатель на сторону ручки или переверните петли двери.", "практика проектирования", true),
+  R("EL-09", "Электрика", "практика", "warn", "Розетка не за дверью", "Розетка не стоит на стороне петель ближе 350 мм от проёма, куда открывается дверь.", "Открытое полотно закрывает розетку.", "Перенесите розетку дальше от двери или на другую стену.", "практика проектирования", true),
+  R("EL-10", "Электрика", "практика", "warn", "Розетка и выключатель не закрыты мебелью", "Перед точкой в пределах 300 мм от стены нет шкафа, стеллажа или холодильника на её высоте; выключатели стоят на высоте 900–1100 мм.", "Закрытой розеткой нельзя пользоваться, выключатель за мебелью не найти.", "Сдвиньте мебель или перенесите точку.", "практика монтажа", true),
   R("WIN-01", "Двери и окна", "норма", "warn", "Естественный свет в жилых комнатах и кухне", "У жилых комнат и кухни есть окно.", "Требование к естественному освещению и инсоляции жилых помещений.", "Добавьте окно или переименуйте помещение (кладовая, гардероб).", "СП 52.13330; СанПиН 1.2.3685-21; СП 54.13330", true),
   R("ROOM-01", "Спальня и гостиная", "норма", "warn", "Минимальные площади", "Жилая комната ≥ 8 м² (спальня на двоих комфортнее ≥ 10–12), общая комната ≥ 12 м², кухня ≥ 8 м² (кухня-ниша ≥ 5 м²).", "Меньшая площадь не вмещает мебель и проходы.", "Объедините или перераспределите помещения.", "СП 54.13330", true),
   R("ROOM-02", "Спальня и гостиная", "норма", "warn", "Высота потолков", "Высота помещений не менее 2,5 м (в мансардных — 2,2 м).", "Норма высоты жилых помещений.", "Проверьте высоту стены и потолок (натяжной съедает 3–10 см).", "СП 54.13330", true),
@@ -74,7 +83,8 @@ function rayHit(o: Pt, d: Pt, a: Pt, b: Pt): number | null { const ex = b.x - a.
 function segDist(p: Pt, a: Pt, b: Pt) { const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2)); return Math.hypot(p.x - (a.x + vx * t), p.y - (a.y + vy * t)); }
 
 const FLOORED = (it: Item) => (it.z ?? 0) < 500; // стоит на полу (настенные шкафы и зеркала не мешают проходу)
-const IGNORE = new Set(["mirror", "wall_cabinet", "hood", "tv", "ladder", "swing"]);
+const isSwitchType = (t: string) => t === "switch" || t === "passthrough";
+const IGNORE = new Set(["mirror", "wall_cabinet", "hood", "hood_slider", "tv", "ladder", "swing", "curtain"]);
 
 /** Контуры комнат, функция «в какой комнате точка» и контуры предметов с ориентацией «лицом от ближайшей стены» (как в 3D). */
 export function layout(p: Project, items: Item[]) {
@@ -87,12 +97,20 @@ export function layout(p: Project, items: Item[]) {
     for (const [a, b] of edges) { const dd = segDist(it.pos, a, b); if (dd < best) { best = dd; const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((it.pos.x - a.x) * vx + (it.pos.y - a.y) * vy) / l2)), cx = a.x + vx * t, cy = a.y + vy * t, l = Math.hypot(it.pos.x - cx, it.pos.y - cy) || 1; n = { x: (it.pos.x - cx) / l, y: (it.pos.y - cy) / l }; } }
     if (it.faceTo) { const l = Math.hypot(it.faceTo.x - it.pos.x, it.faceTo.y - it.pos.y) || 1; n = { x: (it.faceTo.x - it.pos.x) / l, y: (it.faceTo.y - it.pos.y) / l }; }
     // «лицо» — та из четырёх сторон габарита, что смотрит дальше всего от ближайшей стены; сам габарит остаётся как в плане (w вдоль rot, d поперёк)
-    const cands = [fz0, { x: -fz0.x, y: -fz0.y }, rx0, { x: -rx0.x, y: -rx0.y }]; let f = fz0, bd = -2;
+    let cands = [fz0, { x: -fz0.x, y: -fz0.y }, rx0, { x: -rx0.x, y: -rx0.y }]; if (kind === "bed") cands = it.w > it.d ? cands.slice(2) : cands.slice(0, 2); /* кровать: изголовье только у короткой стороны */ let f = fz0, bd = -2;
     for (const c of cands) { const dp = c.x * n.x + c.y * n.y; if (dp > bd + 1e-6) { bd = dp; f = c; } }
     const alongFz = Math.abs(f.x * fz0.x + f.y * fz0.y) > 0.5, rx = { x: -f.y, y: f.x }, w = alongFz ? it.w : it.d, d = alongFz ? it.d : it.w;
     return { pts: rectPoly(it.pos, w, d, rx, f), item: it, kind, f, rx, w, d };
   });
   return { edges, roomOf, polys };
+}
+function shrink(pts: Pt[], k: number): Pt[] { const cx = pts.reduce((a, q) => a + q.x, 0) / pts.length, cy = pts.reduce((a, q) => a + q.y, 0) / pts.length; return pts.map((q) => ({ x: cx + (q.x - cx) * k, y: cy + (q.y - cy) * k })); }
+/** Наименьший зазор между двумя многоугольниками, мм (0 — пересекаются). */
+export function polyGap(a: Pt[], b: Pt[]): number {
+  if (overlaps(a, b)) return 0;
+  let m = 1e12;
+  for (const [P1, P2] of [[a, b], [b, a]] as const) for (const q of P1) for (let i = 0; i < P2.length; i++) m = Math.min(m, segDist(q, P2[i]!, P2[(i + 1) % P2.length]!));
+  return m;
 }
 export function overlaps(a: Pt[], b: Pt[]): boolean {
   const axes = (poly: Pt[]) => poly.map((q, i) => { const n = poly[(i + 1) % poly.length]!; return { x: -(n.y - q.y), y: n.x - q.x }; });
@@ -121,6 +139,7 @@ export function audit(p: Project): Audit {
   for (const q of polys) {
     const rule = need[q.kind]; if (!rule || !FLOORED(q.item) || (q.kind.startsWith("kitchen") && Math.min(q.item.w, q.item.d) < 300) || q.item.stage === "existing" && q.kind === "shaft") continue;
     if (q.kind.startsWith("kitchen") && (q.item.z ?? 0) > 100) continue;
+    if (polys.some((t) => t !== q && ["table", "desk"].includes(t.kind) && (q.item.z ?? 0) < 100 && q.item.h < t.item.h && overlaps(t.pts, q.pts))) continue; // тумба и системный блок под столом
     const c = front(q, q.kind === "desk" || q.kind === "table" ? (x) => small(x) || /системн|монитор|ноутбук|принтер/i.test(x.item.name) : undefined); const [id, min, good] = rule;
     if (c < min) add(id, `${nm(q)}: перед прибором/мебелью свободно ${c} мм, нужно не менее ${min} (комфортно ${good}).`, q.item.id, c < min * 0.7 ? "error" : undefined);
     if (q.kind.startsWith("kitchen") && !doneKitchen.has(q.item.id)) doneKitchen.add(q.item.id);
@@ -179,6 +198,7 @@ export function audit(p: Project): Audit {
   const inRoomOf = (q: Poly) => roomOf(q.item.pos)?.id ?? "";
   for (let i = 0; i < polys.length; i++) for (let j = i + 1; j < polys.length; j++) {
     const a = polys[i]!, b = polys[j]!; if (small(a) || small(b) || inRoomOf(a) !== inRoomOf(b)) continue;
+    if ((a.kind === "curtain" && b.kind === "swing") || (b.kind === "curtain" && a.kind === "swing")) continue; // качели подвесные, штору не задевают
     const isT = (x: Poly) => ["table", "table_round", "desk"].includes(x.kind), under = (t: Poly, o: Poly) => isT(t) && (o.item.z ?? 0) < 100 && o.item.h < t.item.h; if (under(a, b) || under(b, a)) continue; // под столом: системный блок, тумба
     const a0 = a.item.z ?? 0, a1 = a0 + a.item.h, b0 = b.item.z ?? 0, b1 = b0 + b.item.h; if (a1 - 10 <= b0 || b1 - 10 <= a0) continue;
     if (overlaps(a.pts, b.pts)) add("PASS-04", `«${nm(a)}» и «${nm(b)}» пересекаются${roomOf(a.item.pos) ? ` в комнате «${roomOf(a.item.pos)!.name}»` : ""}.`, a.item.id);
@@ -215,6 +235,28 @@ export function audit(p: Project): Audit {
     const need2: [string, string[]][] = [["холодильник", ["fridge"]], ["плита (варочная панель)", ["kitchen_hob"]], ["духовка", ["oven"]], ["микроволновка", ["microwave"]], ["посудомоечная машина", ["dishwasher"]], ["мойка", ["kitchen_sink"]]];
     const miss = need2.filter(([, k]) => !has(k)).map(([n2]) => n2); if (miss.length) add("KIT-06", `«${r.name}»: не хватает техники — ${miss.join(", ")}.`, r.id);
   }
+  // размещение розеток и выключателей на стене
+  for (const pt of wallPoints(p)) for (const is of pointIssues(p, pt)) {
+    const id = is.kind === "hidden" || (is.kind === "height" && isSwitchType(pt.dev.type)) ? "EL-10" : is.kind === "behind-door" ? (isSwitchType(pt.dev.type) ? "EL-08" : "EL-09") : is.kind === "door-side" || is.kind === "switch-far" ? "EL-08" : "EL-07";
+    add(id, `${DEVICE_INFO[pt.dev.type]?.name ?? pt.dev.type} ${pt.dev.id}${pt.room ? ` («${pt.room.name}»)` : ""}: ${is.message}.`, pt.dev.id);
+  }
+  // кухня: верхние шкафы над холодильником, мойкой и плитой
+  for (const r of p.rooms.filter((x) => /кухн/i.test(x.name))) {
+    const inRoom = polys.filter((q) => roomOf(q.item.pos)?.id === r.id), uppers = inRoom.filter((q) => (q.item.z ?? 0) >= 1200 && q.kind === "wall_cabinet");
+    const over = (q: Poly) => uppers.some((u) => overlaps(shrink(u.pts, 0.5), shrink(q.pts, 0.5)));
+    for (const [name, kinds] of [["холодильником", ["fridge"]], ["мойкой", ["kitchen_sink"]], ["плитой (с выдвижной вытяжкой)", ["kitchen_hob"]]] as const)
+      for (const q of inRoom.filter((x) => kinds.includes(x.kind as never))) if (!over(q)) add("KIT-07", `«${r.name}»: над ${name} нет верхнего шкафа («${nm(q)}»).`, q.item.id);
+  }
+  // шторы
+  for (const s of curtainSpots(p)) if (!hasCurtain(p, s)) add("CURT-01", `«${s.room.name}»: у окна ${s.opening.id} (${s.opening.width} мм) нет шторы.`, s.opening.id);
+  for (const c of polys.filter((q) => isCurtain(q.item)))
+    for (const q of polys) {
+      if (q === c || isCurtain(q.item) || !FLOORED(q.item) || q.item.h < 400 || small(q) || !/sofa|bed|armchair|wardrobe|bookshelf|desk|table|nightstand/.test(q.kind)) continue;
+      if ((q.item.z ?? 0) + q.item.h <= (c.item.z ?? 0)) continue; // предмет ниже низа шторы — не мешает
+      const g = polyGap(c.pts, q.pts); if (g > 600) continue;
+      if (g < 0.5) add("CURT-02", `Штора «${nm(c)}» пересекается с «${nm(q)}».`, q.item.id, "error");
+      else if (g < 20) add("CURT-02", `Между шторой и «${nm(q)}» зазор ${Math.round(g)} мм — меньше 20: штору не задвинуть.`, q.item.id);
+    }
   // диван к телевизору
   for (const sf of polys.filter((x) => x.kind === "sofa")) {
     const tv = polys.find((t) => t.kind === "tv" && roomOf(t.item.pos)?.id === roomOf(sf.item.pos)?.id); if (!tv) continue;

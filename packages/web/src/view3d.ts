@@ -3,7 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { buildModel, buildDevice, buildDoor, glbModel } from "./models3d.js";
 import { floorTexture, wallTexture, userTexture, libParams, tileTexture } from "./textures.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { DEVICE_INFO, inferKind, parseTile, tileLayout, wallTileAnchor, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
+import { DEVICE_INFO, inferKind, parseTile, tileLayout, wallTileAnchor, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, layout, type Project } from "@rpai/core";
 
 const DEV_COLOR: Record<string, number> = {
   socket: 0xcc0000, socket2: 0xcc0000, switch: 0x0066cc, passthrough: 0x0066cc, tv: 0x880088, lan: 0x880088,
@@ -185,27 +185,16 @@ export function mount3d(host: HTMLElement): View3D {
       m.position.copy(P(w.a.x + dx * c, w.a.y + dy * c, o.sill + o.height / 2)); m.rotation.y = -Math.atan2(dy, dx);
       if (o.kind !== "passage") root.add(tag(m, `${o.kind === "window" ? "окно" : "дверь"} ${o.width}×${o.height}, подоконник ${o.sill}`));
     }
-    const nearestWallDir = (x: number, y: number) => { // направление «от ближайшей стены» в плане
-      let best = 1e12, dir = { x: 0, y: 1 };
-      for (const w of p.walls) {
-        const vx = w.b.x - w.a.x, vy = w.b.y - w.a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((x - w.a.x) * vx + (y - w.a.y) * vy) / l2));
-        const cx = w.a.x + vx * t, cy = w.a.y + vy * t, d2 = (x - cx) ** 2 + (y - cy) ** 2;
-        if (d2 < best) { best = d2; const l = Math.sqrt(d2) || 1; dir = { x: (x - cx) / l, y: (y - cy) / l }; }
-      }
-      return dir;
-    };
+    const poses = new Map(layout(p, p.items).polys.map((q) => [q.item.id, q]));
     if (opts.furniture) for (const it of p.items) {
-      const kind = it.kind ?? inferKind(it.name, it.z, it.h);
+      const kind = it.kind ?? inferKind(it.name, it.z, it.h), pose = poses.get(it.id)!;
       const col = it.color ?? KIND_COLOR[kind] ?? "#cfcfcf";
-      const bed = kind === "bed", flat = kind === "tv" || kind === "mirror", swap = (bed && it.w > it.d) || (flat && it.d > it.w);
-      const mdl = kind.startsWith("glb:") ? glbModel(kind.slice(4), it.w * M, it.d * M, it.h * M) : buildModel(kind, (swap ? it.d : it.w) * M, (swap ? it.w : it.d) * M, it.h * M, col, true, it.variant);
-      let th = ((it.rot ?? 0) + (swap ? 90 : 0)) * Math.PI / 180;
-      let n = nearestWallDir(it.pos.x, it.pos.y); if (it.faceTo) { const l = Math.hypot(it.faceTo.x - it.pos.x, it.faceTo.y - it.pos.y) || 1; n = { x: (it.faceTo.x - it.pos.x) / l, y: (it.faceTo.y - it.pos.y) / l }; } let bk = 0, bd = -2;
-      for (let k = 0; k < 4; k++) { const a2 = th + (k * Math.PI) / 2, dp = -Math.sin(a2) * n.x + Math.cos(a2) * n.y; if (dp > bd + 1e-6) { bd = dp; bk = k; } }
-      th += (bk * Math.PI) / 2;
+      // та же поза, что в аудите: «лицо» (+Z модели) смотрит по pose.f, ширина модели — вдоль плана pose.w, глубина — pose.d
+      const mdl = kind.startsWith("glb:") ? glbModel(kind.slice(4), pose.w * M, pose.d * M, it.h * M) : buildModel(kind, pose.w * M, pose.d * M, it.h * M, col, true, it.variant);
+      const th = Math.atan2(pose.f.x, pose.f.y);
       const ilib = it.texture?.startsWith("lib:") ? libParams(it.texture.slice(4)) : null, tx = ilib ? null : tex(it.texture);
       if (tx || ilib) mdl.traverse((o) => { const me = o as THREE.Mesh; const mm = me.material as THREE.MeshStandardMaterial | undefined; if (me.isMesh && mm && mm.color && !mm.transparent && mm.metalness < 0.5 && me.userData.keep !== true) { mm.color.set(0xffffff); if (ilib) { mm.map = ilib.map; mm.normalMap = ilib.normalMap; if (ilib.roughnessMap) mm.roughnessMap = ilib.roughnessMap; } else mm.map = tx; mm.needsUpdate = true; } });
-      mdl.position.copy(P(it.pos.x, it.pos.y, it.z)); mdl.rotation.y = -th;
+      mdl.position.copy(P(it.pos.x, it.pos.y, it.z)); mdl.rotation.y = th;
       root.add(tag(mdl, `${it.name || kind} ${it.w}×${it.d}×${it.h}, низ ${it.z}`));
     }
     for (const d of p.devices) {

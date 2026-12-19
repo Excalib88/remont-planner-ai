@@ -26,7 +26,7 @@ let userPresets: Preset[] = [];
 async function loadPresets() { try { const r = (await (await fetch("/api/presets")).json()) as { builtin: Preset[]; user: Preset[] }; userPresets = r.user; presets = [...r.user, ...r.builtin]; } catch { /* офлайн */ } bar(); }
 const presetById = (id: string) => presets.find((x) => x.id === id) ?? presets[0]!;
 const STAGES = ["existing", "demolition", "rough", "finish", "furniture"];
-const VIEWS = ["existing", "demolition", "rough", "electric", "water", "heating", "finish", "furniture"];
+const VIEWS = ["all", "existing", "demolition", "rough", "electric", "water", "heating", "finish", "furniture"];
 
 const $ = <T extends Element>(s: string) => document.querySelector(s) as T;
 const svg = $<SVGSVGElement>("#c");
@@ -37,7 +37,7 @@ let v3d: View3D | null = null;
 (window as unknown as { __tile: (c: string, w: number, h: number, j: number) => string }).__tile = (c, w, h, j) => ((tileTexture(c, w, h, j).image as HTMLCanvasElement).toDataURL());
 (window as unknown as { __goto: (...a: number[]) => void }).__goto = (...a) => (v3d?.goto as (...x: number[]) => void)(...a);
 const st3 = { opacity: 1, heights: true, cables: true, furniture: true, pipes: true, ceilings: false, lights: false };
-let view = "finish";
+let view = "all";
 let hiddenLayers: string[] = [];
 try { hiddenLayers = JSON.parse(localStorage.getItem("rpai.hide") ?? "[]"); } catch { /* пусто */ }
 let layersOpen = true;
@@ -115,7 +115,7 @@ function drawPlan() { if (!project) return; g("plan").innerHTML = planElements(p
 function setHidden(h: string[]) { hiddenLayers = h; try { localStorage.setItem("rpai.hide", JSON.stringify(h)); } catch { /* пусто */ } drawPlan(); }
 function drawLayers() {
   let box = document.querySelector<HTMLDivElement>("#layers");
-  if (!box) { box = document.createElement("div"); box.id = "layers"; box.style.cssText = "position:fixed;right:12px;top:70px;width:250px;max-height:70vh;overflow:auto;background:#fffffff2;border:1px solid #888;border-radius:6px;padding:8px;font:12px Arial;color:#111;z-index:20;box-shadow:0 2px 8px #0003"; document.body.appendChild(box); }
+  if (!box) { box = document.createElement("div"); box.id = "layers"; box.style.cssText = "position:fixed;right:12px;top:118px;width:250px;max-height:62vh;overflow:auto;background:#fffffff2;border:1px solid #888;border-radius:6px;padding:8px;font:12px Arial;color:#111;z-index:20;box-shadow:0 2px 8px #0003"; document.body.appendChild(box); }
   if (!project || mode3d) { box.style.display = "none"; return; }
   box.style.display = "block";
   const ls = planLayers(project);
@@ -413,7 +413,7 @@ function bar() {
     <label>Прибор <select id="fx">${Object.entries(FIXTURES).map(([k, f]) => `<option value="${k}" ${k === st.fixture ? "selected" : ""}>${f.name}</option>`).join("")}</select></label>
     <label>Предмет <select id="it">${[...new Set(presets.map((x) => x.category))].map((c) => `<optgroup label="${c}">${presets.filter((x) => x.category === c).map((x) => `<option value="${x.id}" ${x.id === st.item ? "selected" : ""}>${x.name}</option>`).join("")}</optgroup>`).join("")}</select></label><button id="pr" title="Библиотека пресетов мебели: добавить свои">Пресеты</button><button id="pj" title="Проекты: создать, открыть, сохранить как, импорт/экспорт">Проекты</button>
     <span class="sep"></span>
-    <label>Вид <select id="vw">${VIEWS.map((s) => `<option ${s === view ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+    <label>Вид <select id="vw">${VIEWS.map((s) => `<option value="${s}" ${s === view ? "selected" : ""}>${s === "all" ? "Всё вместе" : project?.views.find((v) => v.id === s)?.name ?? s}</option>`).join("")}</select></label>
     <label><input id="gr" type="checkbox" ${st.grid ? "checked" : ""}> сетка</label>
     <label><input id="sn" type="checkbox" ${st.snap ? "checked" : ""}> привязка</label>
     <span class="sep"></span>

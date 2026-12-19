@@ -109,3 +109,21 @@ describe("кабинет: рабочее место (замечания поль
   });
   it("аудит после замены видов: ошибок нет", () => { expect(audit(load()).counts.error).toBe(0); });
 });
+
+describe("2D по умолчанию показывает всё (замечание: «не вижу мебель и сантехнику»)", () => {
+  it("вид all: стены, мебель, сантехника, розетки, кабели, трубы; демонтаж скрыт", () => {
+    const p = load(), e = planElements(p, "all").els.join("");
+    expect(e).toContain("data-wall"); expect(e).toContain("data-item"); expect(e).toContain("data-dev"); expect(e).toContain("Кабель");
+    expect(e).toMatch(/Унитаз|Ванна|Раковина/); // сантехприборы (подсказки title)
+    expect(e).toContain("<polyline"); // трубы и кабели
+  });
+  it("вид «Чистовой» без мебели — это его определение, а не вид по умолчанию; «Мебель» без электрики", () => {
+    const p = load();
+    expect(planElements(p, "finish").els.join("")).not.toContain("data-item");
+    expect(planElements(p, "furniture").els.join("")).toContain("data-item");
+  });
+  it("вид all не показывает демонтируемые стены", () => {
+    const p = load(); p.walls[0]!.stage = "demolition";
+    expect(planElements(p, "all").els.join("")).not.toContain(`data-wall="${p.walls[0]!.id}"`);
+  });
+});
