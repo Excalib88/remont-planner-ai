@@ -1,0 +1,3841 @@
+{
+ "schemaVersion": 1,
+ "name": "Трёхкомнатная квартира (демо)",
+ "units": "mm",
+ "levels": [
+  {
+   "id": "L1",
+   "name": "Этаж 1",
+   "floorZ": 0,
+   "height": 2700
+  }
+ ],
+ "walls": [
+  {
+   "id": "w1",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": -400,
+    "y": -200
+   },
+   "b": {
+    "x": 7720,
+    "y": -200
+   },
+   "thickness": 400,
+   "height": 2700,
+   "material": "concrete",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w2",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": -200,
+    "y": 0
+   },
+   "b": {
+    "x": -200,
+    "y": 13550
+   },
+   "thickness": 400,
+   "height": 2700,
+   "material": "concrete",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w3",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 7520,
+    "y": 0
+   },
+   "b": {
+    "x": 7520,
+    "y": 8550
+   },
+   "thickness": 400,
+   "height": 2700,
+   "material": "concrete",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w4",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 5750,
+    "y": 8350
+   },
+   "b": {
+    "x": 7720,
+    "y": 8350
+   },
+   "thickness": 400,
+   "height": 2700,
+   "material": "concrete",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w5",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 5950,
+    "y": 8550
+   },
+   "b": {
+    "x": 5950,
+    "y": 13550
+   },
+   "thickness": 400,
+   "height": 2700,
+   "material": "concrete",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w6",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": -400,
+    "y": 13350
+   },
+   "b": {
+    "x": 6150,
+    "y": 13350
+   },
+   "thickness": 400,
+   "height": 2700,
+   "material": "concrete",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w7",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4165,
+    "y": 0
+   },
+   "b": {
+    "x": 4165,
+    "y": 400
+   },
+   "thickness": 370,
+   "height": 2700,
+   "material": "concrete",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w8",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4290,
+    "y": 400
+   },
+   "b": {
+    "x": 4290,
+    "y": 3990
+   },
+   "thickness": 120,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w9",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 500,
+    "y": 4250
+   },
+   "b": {
+    "x": 2870,
+    "y": 4250
+   },
+   "thickness": 120,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w10",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4950,
+    "y": 4050
+   },
+   "b": {
+    "x": 7320,
+    "y": 4050
+   },
+   "thickness": 120,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w11",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4350,
+    "y": 4050
+   },
+   "b": {
+    "x": 4830,
+    "y": 4050
+   },
+   "thickness": 120,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w12",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2925,
+    "y": 4310
+   },
+   "b": {
+    "x": 2925,
+    "y": 6430
+   },
+   "thickness": 110,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w13",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 0,
+    "y": 6490
+   },
+   "b": {
+    "x": 2870,
+    "y": 6490
+   },
+   "thickness": 120,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w14",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4950,
+    "y": 6110
+   },
+   "b": {
+    "x": 7320,
+    "y": 6110
+   },
+   "thickness": 120,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w15",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4890,
+    "y": 4110
+   },
+   "b": {
+    "x": 4890,
+    "y": 6050
+   },
+   "thickness": 120,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w16",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4230,
+    "y": 6110
+   },
+   "b": {
+    "x": 4830,
+    "y": 6110
+   },
+   "thickness": 120,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w17",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4350,
+    "y": 8200
+   },
+   "b": {
+    "x": 5750,
+    "y": 8200
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w18",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4300,
+    "y": 7480
+   },
+   "b": {
+    "x": 4300,
+    "y": 8150
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w19",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2980,
+    "y": 8200
+   },
+   "b": {
+    "x": 4250,
+    "y": 8200
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w20",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2925,
+    "y": 6550
+   },
+   "b": {
+    "x": 2925,
+    "y": 8150
+   },
+   "thickness": 110,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w21",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 0,
+    "y": 8200
+   },
+   "b": {
+    "x": 2870,
+    "y": 8200
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w22",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2925,
+    "y": 8250
+   },
+   "b": {
+    "x": 2925,
+    "y": 11250
+   },
+   "thickness": 110,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w23",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 0,
+    "y": 11300
+   },
+   "b": {
+    "x": 2870,
+    "y": 11300
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w24",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2980,
+    "y": 12100
+   },
+   "b": {
+    "x": 5750,
+    "y": 12100
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w25",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2925,
+    "y": 11350
+   },
+   "b": {
+    "x": 2925,
+    "y": 12050
+   },
+   "thickness": 110,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w26",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2925,
+    "y": 12150
+   },
+   "b": {
+    "x": 2925,
+    "y": 13150
+   },
+   "thickness": 110,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w27",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4280,
+    "y": 3990
+   },
+   "b": {
+    "x": 4280,
+    "y": 4110
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w28",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 0,
+    "y": 4240
+   },
+   "b": {
+    "x": 500,
+    "y": 4240
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w29",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2870,
+    "y": 4240
+   },
+   "b": {
+    "x": 2980,
+    "y": 4240
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w30",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4830,
+    "y": 4040
+   },
+   "b": {
+    "x": 4950,
+    "y": 4040
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w31",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4230,
+    "y": 4060
+   },
+   "b": {
+    "x": 4350,
+    "y": 4060
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w32",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4280,
+    "y": 6050
+   },
+   "b": {
+    "x": 4280,
+    "y": 6170
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w33",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4830,
+    "y": 6120
+   },
+   "b": {
+    "x": 4950,
+    "y": 6120
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w34",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4250,
+    "y": 7530
+   },
+   "b": {
+    "x": 4350,
+    "y": 7530
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w35",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2930,
+    "y": 4190
+   },
+   "b": {
+    "x": 2930,
+    "y": 4310
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w36",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2930,
+    "y": 6430
+   },
+   "b": {
+    "x": 2930,
+    "y": 6550
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w37",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 4250,
+    "y": 8200
+   },
+   "b": {
+    "x": 4350,
+    "y": 8200
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w38",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2930,
+    "y": 11250
+   },
+   "b": {
+    "x": 2930,
+    "y": 11350
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w39",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2920,
+    "y": 12050
+   },
+   "b": {
+    "x": 2920,
+    "y": 12150
+   },
+   "thickness": 100,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  },
+  {
+   "id": "w40",
+   "level": "L1",
+   "stage": "existing",
+   "a": {
+    "x": 2980,
+    "y": 4190
+   },
+   "b": {
+    "x": 4230,
+    "y": 4190
+   },
+   "thickness": 10,
+   "height": 2700,
+   "material": "unknown",
+   "loadBearing": "unknown"
+  }
+ ],
+ "openings": [
+  {
+   "id": "o1",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w1",
+   "kind": "window",
+   "offset": 780,
+   "width": 1800,
+   "height": 1500,
+   "sill": 850,
+   "room": "kg"
+  },
+  {
+   "id": "o2",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w1",
+   "kind": "window",
+   "offset": 3050,
+   "width": 1000,
+   "height": 1500,
+   "sill": 850,
+   "room": "kg"
+  },
+  {
+   "id": "o3",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w8",
+   "kind": "passage",
+   "offset": 2100,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "room": "kg"
+  },
+  {
+   "id": "o4",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w40",
+   "kind": "passage",
+   "offset": 0,
+   "width": 1250,
+   "height": 2700,
+   "sill": 0,
+   "room": "kg"
+  },
+  {
+   "id": "o5",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w1",
+   "kind": "window",
+   "offset": 5350,
+   "width": 1800,
+   "height": 1500,
+   "sill": 850,
+   "room": "art"
+  },
+  {
+   "id": "o6",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w8",
+   "kind": "door",
+   "offset": 2100,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "hinge": "start",
+   "room": "art"
+  },
+  {
+   "id": "o7",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w13",
+   "kind": "passage",
+   "offset": 900,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "room": "wcm"
+  },
+  {
+   "id": "o8",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w40",
+   "kind": "passage",
+   "offset": 0,
+   "width": 1250,
+   "height": 2700,
+   "sill": 0,
+   "room": "hall"
+  },
+  {
+   "id": "o9",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w14",
+   "kind": "door",
+   "offset": 750,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "hinge": "end",
+   "room": "hall"
+  },
+  {
+   "id": "o10",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w3",
+   "kind": "door",
+   "offset": 6350,
+   "width": 1000,
+   "height": 2100,
+   "sill": 0,
+   "hinge": "start",
+   "room": "hall"
+  },
+  {
+   "id": "o11",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w19",
+   "kind": "passage",
+   "offset": 100,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "room": "hall"
+  },
+  {
+   "id": "o12",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w20",
+   "kind": "door",
+   "offset": 150,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "hinge": "start",
+   "room": "hall"
+  },
+  {
+   "id": "o13",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w14",
+   "kind": "passage",
+   "offset": 750,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "room": "wcd"
+  },
+  {
+   "id": "o14",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w13",
+   "kind": "door",
+   "offset": 900,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "hinge": "start",
+   "room": "gdr"
+  },
+  {
+   "id": "o15",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w20",
+   "kind": "passage",
+   "offset": 150,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "room": "gdr"
+  },
+  {
+   "id": "o16",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w21",
+   "kind": "passage",
+   "offset": 1650,
+   "width": 1220,
+   "height": 2700,
+   "sill": 0,
+   "room": "gdr"
+  },
+  {
+   "id": "o17",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w21",
+   "kind": "passage",
+   "offset": 1650,
+   "width": 1220,
+   "height": 2700,
+   "sill": 0,
+   "room": "mst"
+  },
+  {
+   "id": "o18",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w23",
+   "kind": "passage",
+   "offset": 1720,
+   "width": 750,
+   "height": 2100,
+   "sill": 0,
+   "room": "mst"
+  },
+  {
+   "id": "o19",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w23",
+   "kind": "window",
+   "offset": 870,
+   "width": 850,
+   "height": 1450,
+   "sill": 850,
+   "room": "mst"
+  },
+  {
+   "id": "o20",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w19",
+   "kind": "door",
+   "offset": 100,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "hinge": "start",
+   "room": "amal"
+  },
+  {
+   "id": "o21",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w24",
+   "kind": "passage",
+   "offset": 520,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "room": "amal"
+  },
+  {
+   "id": "o22",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w24",
+   "kind": "window",
+   "offset": 1370,
+   "width": 550,
+   "height": 1450,
+   "sill": 850,
+   "room": "amal"
+  },
+  {
+   "id": "o23",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w23",
+   "kind": "door",
+   "offset": 1720,
+   "width": 750,
+   "height": 2100,
+   "sill": 0,
+   "hinge": "end",
+   "room": "cab"
+  },
+  {
+   "id": "o24",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w23",
+   "kind": "window",
+   "offset": 870,
+   "width": 850,
+   "height": 1450,
+   "sill": 850,
+   "room": "cab"
+  },
+  {
+   "id": "o25",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w6",
+   "kind": "window",
+   "offset": 900,
+   "width": 1800,
+   "height": 1600,
+   "sill": 900,
+   "room": "cab"
+  },
+  {
+   "id": "o26",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w6",
+   "kind": "window",
+   "offset": 3100,
+   "width": 170,
+   "height": 1600,
+   "sill": 900,
+   "room": "cab"
+  },
+  {
+   "id": "o27",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w24",
+   "kind": "door",
+   "offset": 520,
+   "width": 800,
+   "height": 2100,
+   "sill": 0,
+   "hinge": "start",
+   "room": "rest"
+  },
+  {
+   "id": "o28",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w24",
+   "kind": "window",
+   "offset": 1370,
+   "width": 550,
+   "height": 1450,
+   "sill": 850,
+   "room": "rest"
+  },
+  {
+   "id": "o29",
+   "level": "L1",
+   "stage": "existing",
+   "wall": "w6",
+   "kind": "window",
+   "offset": 3380,
+   "width": 1520,
+   "height": 1600,
+   "sill": 900,
+   "room": "rest"
+  }
+ ],
+ "rooms": [
+  {
+   "id": "kg",
+   "level": "L1",
+   "name": "Кухня-гостиная",
+   "walls": [
+    "w1",
+    "w7",
+    "w8",
+    "w27",
+    "w9",
+    "w28",
+    "w29",
+    "w2",
+    "w40"
+   ],
+   "outline": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 3980,
+     "y": 0
+    },
+    {
+     "x": 3980,
+     "y": 400
+    },
+    {
+     "x": 4230,
+     "y": 400
+    },
+    {
+     "x": 4230,
+     "y": 4190
+    },
+    {
+     "x": 0,
+     "y": 4190
+    }
+   ]
+  },
+  {
+   "id": "art",
+   "level": "L1",
+   "name": "Спальня Амали",
+   "walls": [
+    "w1",
+    "w3",
+    "w10",
+    "w11",
+    "w30",
+    "w7",
+    "w8"
+   ],
+   "outline": [
+    {
+     "x": 4350,
+     "y": 0
+    },
+    {
+     "x": 7320,
+     "y": 0
+    },
+    {
+     "x": 7320,
+     "y": 3990
+    },
+    {
+     "x": 4350,
+     "y": 3990
+    }
+   ]
+  },
+  {
+   "id": "wcm",
+   "level": "L1",
+   "name": "Санузел мастер-спальни",
+   "walls": [
+    "w9",
+    "w12",
+    "w13",
+    "w2"
+   ],
+   "outline": [
+    {
+     "x": 500,
+     "y": 4310
+    },
+    {
+     "x": 2870,
+     "y": 4310
+    },
+    {
+     "x": 2870,
+     "y": 6430
+    },
+    {
+     "x": 0,
+     "y": 6430
+    },
+    {
+     "x": 0,
+     "y": 4800
+    },
+    {
+     "x": 500,
+     "y": 4800
+    }
+   ]
+  },
+  {
+   "id": "wcd",
+   "level": "L1",
+   "name": "Ванная детская",
+   "walls": [
+    "w10",
+    "w3",
+    "w14",
+    "w15"
+   ],
+   "outline": [
+    {
+     "x": 4950,
+     "y": 4110
+    },
+    {
+     "x": 7320,
+     "y": 4110
+    },
+    {
+     "x": 7320,
+     "y": 6050
+    },
+    {
+     "x": 4950,
+     "y": 6050
+    }
+   ]
+  },
+  {
+   "id": "hall",
+   "level": "L1",
+   "name": "Прихожая",
+   "walls": [
+    "w11",
+    "w31",
+    "w15",
+    "w16",
+    "w32",
+    "w14",
+    "w33",
+    "w3",
+    "w4",
+    "w17",
+    "w18",
+    "w34",
+    "w19",
+    "w12",
+    "w20",
+    "w35",
+    "w36"
+   ],
+   "outline": [
+    {
+     "x": 2980,
+     "y": 4190
+    },
+    {
+     "x": 4230,
+     "y": 4190
+    },
+    {
+     "x": 4230,
+     "y": 4110
+    },
+    {
+     "x": 4830,
+     "y": 4110
+    },
+    {
+     "x": 4830,
+     "y": 6050
+    },
+    {
+     "x": 4230,
+     "y": 6050
+    },
+    {
+     "x": 4230,
+     "y": 6170
+    },
+    {
+     "x": 7320,
+     "y": 6170
+    },
+    {
+     "x": 7320,
+     "y": 8150
+    },
+    {
+     "x": 4350,
+     "y": 8150
+    },
+    {
+     "x": 4350,
+     "y": 7480
+    },
+    {
+     "x": 4250,
+     "y": 7480
+    },
+    {
+     "x": 4250,
+     "y": 8150
+    },
+    {
+     "x": 2980,
+     "y": 8150
+    }
+   ]
+  },
+  {
+   "id": "gdr",
+   "level": "L1",
+   "name": "Гардероб",
+   "walls": [
+    "w13",
+    "w20",
+    "w21",
+    "w2"
+   ],
+   "outline": [
+    {
+     "x": 0,
+     "y": 6550
+    },
+    {
+     "x": 2870,
+     "y": 6550
+    },
+    {
+     "x": 2870,
+     "y": 8150
+    },
+    {
+     "x": 0,
+     "y": 8150
+    }
+   ]
+  },
+  {
+   "id": "mst",
+   "level": "L1",
+   "name": "Мастер-спальня",
+   "walls": [
+    "w21",
+    "w22",
+    "w23",
+    "w2"
+   ],
+   "outline": [
+    {
+     "x": 0,
+     "y": 8250
+    },
+    {
+     "x": 2870,
+     "y": 8250
+    },
+    {
+     "x": 2870,
+     "y": 11250
+    },
+    {
+     "x": 0,
+     "y": 11250
+    }
+   ]
+  },
+  {
+   "id": "amal",
+   "level": "L1",
+   "name": "Спальня Артура",
+   "walls": [
+    "w17",
+    "w19",
+    "w37",
+    "w4",
+    "w5",
+    "w24",
+    "w22",
+    "w25",
+    "w38"
+   ],
+   "outline": [
+    {
+     "x": 2980,
+     "y": 8250
+    },
+    {
+     "x": 5750,
+     "y": 8250
+    },
+    {
+     "x": 5750,
+     "y": 12050
+    },
+    {
+     "x": 2980,
+     "y": 12050
+    }
+   ]
+  },
+  {
+   "id": "cab",
+   "level": "L1",
+   "name": "Кабинет",
+   "walls": [
+    "w23",
+    "w25",
+    "w26",
+    "w39",
+    "w6",
+    "w2"
+   ],
+   "outline": [
+    {
+     "x": 0,
+     "y": 11350
+    },
+    {
+     "x": 2870,
+     "y": 11350
+    },
+    {
+     "x": 2870,
+     "y": 13150
+    },
+    {
+     "x": 0,
+     "y": 13150
+    }
+   ]
+  },
+  {
+   "id": "rest",
+   "level": "L1",
+   "name": "Зона отдыха",
+   "walls": [
+    "w24",
+    "w5",
+    "w6",
+    "w26"
+   ],
+   "outline": [
+    {
+     "x": 2980,
+     "y": 12150
+    },
+    {
+     "x": 5750,
+     "y": 12150
+    },
+    {
+     "x": 5750,
+     "y": 13150
+    },
+    {
+     "x": 2980,
+     "y": 13150
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "shaft1",
+   "level": "L1",
+   "stage": "existing",
+   "name": "Шахта",
+   "pos": {
+    "x": 250,
+    "y": 4555
+   },
+   "z": 0,
+   "w": 500,
+   "d": 490,
+   "h": 2700,
+   "rot": 0
+  },
+  {
+   "id": "i1",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Шкаф",
+   "pos": {
+    "x": 5835,
+    "y": 3695
+   },
+   "z": 0,
+   "w": 2970,
+   "d": 590,
+   "h": 2500,
+   "rot": 0,
+   "color": "#d8c7a6"
+  },
+  {
+   "id": "i2",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Шкаф",
+   "pos": {
+    "x": 4530,
+    "y": 5080
+   },
+   "z": 0,
+   "w": 600,
+   "d": 1940,
+   "h": 2500,
+   "rot": 0,
+   "color": "#d8c7a6"
+  },
+  {
+   "id": "i3",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Шкаф",
+   "pos": {
+    "x": 5835,
+    "y": 7815
+   },
+   "z": 0,
+   "w": 2970,
+   "d": 670,
+   "h": 2500,
+   "rot": 0,
+   "color": "#d8c7a6"
+  },
+  {
+   "id": "i4",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Шкаф",
+   "pos": {
+    "x": 4865,
+    "y": 8550
+   },
+   "z": 0,
+   "w": 1770,
+   "d": 600,
+   "h": 2400,
+   "rot": 0,
+   "color": "#d8c7a6"
+  },
+  {
+   "id": "i5",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Угловой шкаф",
+   "pos": {
+    "x": 300,
+    "y": 7050
+   },
+   "z": 0,
+   "w": 600,
+   "d": 1000,
+   "h": 2400,
+   "rot": 0,
+   "color": "#d8c7a6"
+  },
+  {
+   "id": "i6",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Угловой шкаф",
+   "pos": {
+    "x": 825,
+    "y": 7850
+   },
+   "z": 0,
+   "w": 1650,
+   "d": 600,
+   "h": 2400,
+   "rot": 0,
+   "color": "#d8c7a6"
+  },
+  {
+   "id": "i7",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Г-стол",
+   "pos": {
+    "x": 860,
+    "y": 11650
+   },
+   "z": 0,
+   "w": 1720,
+   "d": 600,
+   "h": 750,
+   "rot": 0,
+   "color": "#a0785a"
+  },
+  {
+   "id": "i8",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Г-стол",
+   "pos": {
+    "x": 300,
+    "y": 12550
+   },
+   "z": 0,
+   "w": 600,
+   "d": 1200,
+   "h": 750,
+   "rot": 0,
+   "color": "#a0785a"
+  },
+  {
+   "id": "i9",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Столик",
+   "pos": {
+    "x": 2570,
+    "y": 12850
+   },
+   "z": 0,
+   "w": 600,
+   "d": 600,
+   "h": 750,
+   "rot": 0,
+   "color": "#b08a68"
+  },
+  {
+   "id": "i10",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Диван",
+   "pos": {
+    "x": 2650,
+    "y": 1300
+   },
+   "z": 0,
+   "w": 1800,
+   "d": 900,
+   "h": 850,
+   "rot": 90,
+   "color": "#7d8a99"
+  },
+  {
+   "id": "i11",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Столик",
+   "pos": {
+    "x": 3450,
+    "y": 1300
+   },
+   "z": 0,
+   "w": 400,
+   "d": 700,
+   "h": 450,
+   "rot": 0,
+   "color": "#b08a68"
+  },
+  {
+   "id": "i12",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "ТВ-тумба",
+   "pos": {
+    "x": 4030,
+    "y": 1300
+   },
+   "z": 0,
+   "w": 400,
+   "d": 1400,
+   "h": 450,
+   "rot": 0,
+   "color": "#cfc5b3"
+  },
+  {
+   "id": "i13",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "ТВ",
+   "pos": {
+    "x": 4200,
+    "y": 1300
+   },
+   "z": 1000,
+   "w": 60,
+   "d": 1230,
+   "h": 700,
+   "rot": 0,
+   "color": "#222222"
+  },
+  {
+   "id": "i14",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Обеденный стол",
+   "pos": {
+    "x": 2300,
+    "y": 3200
+   },
+   "z": 0,
+   "w": 1200,
+   "d": 800,
+   "h": 750,
+   "rot": 90,
+   "color": "#a0785a"
+  },
+  {
+   "id": "i15",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "",
+   "pos": {
+    "x": 1690,
+    "y": 2900
+   },
+   "z": 0,
+   "w": 420,
+   "d": 420,
+   "h": 450,
+   "rot": 0,
+   "color": "#8c6b52"
+  },
+  {
+   "id": "i16",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "",
+   "pos": {
+    "x": 1690,
+    "y": 3500
+   },
+   "z": 0,
+   "w": 420,
+   "d": 420,
+   "h": 450,
+   "rot": 0,
+   "color": "#8c6b52"
+  },
+  {
+   "id": "i17",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "",
+   "pos": {
+    "x": 2910,
+    "y": 2900
+   },
+   "z": 0,
+   "w": 420,
+   "d": 420,
+   "h": 450,
+   "rot": 0,
+   "color": "#8c6b52"
+  },
+  {
+   "id": "i18",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "",
+   "pos": {
+    "x": 2910,
+    "y": 3500
+   },
+   "z": 0,
+   "w": 420,
+   "d": 420,
+   "h": 450,
+   "rot": 0,
+   "color": "#8c6b52"
+  },
+  {
+   "id": "i19",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Варочная",
+   "pos": {
+    "x": 300,
+    "y": 550
+   },
+   "z": 0,
+   "w": 600,
+   "d": 600,
+   "h": 900,
+   "rot": 0,
+   "color": "#e4ddcf"
+  },
+  {
+   "id": "i20",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Рабочая зона",
+   "pos": {
+    "x": 300,
+    "y": 1150
+   },
+   "z": 0,
+   "w": 600,
+   "d": 600,
+   "h": 900,
+   "rot": 0,
+   "color": "#e4ddcf"
+  },
+  {
+   "id": "i21",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Мойка",
+   "pos": {
+    "x": 300,
+    "y": 2350
+   },
+   "z": 0,
+   "w": 600,
+   "d": 600,
+   "h": 900,
+   "rot": 0,
+   "color": "#e4ddcf"
+  },
+  {
+   "id": "i22",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "ПММ",
+   "pos": {
+    "x": 300,
+    "y": 1750
+   },
+   "z": 0,
+   "w": 600,
+   "d": 600,
+   "h": 900,
+   "rot": 0,
+   "color": "#e4ddcf"
+  },
+  {
+   "id": "i23",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Холодильник SBS",
+   "pos": {
+    "x": 350,
+    "y": 3710
+   },
+   "z": 0,
+   "w": 700,
+   "d": 920,
+   "h": 1780,
+   "rot": 0,
+   "color": "#d9dde0"
+  },
+  {
+   "id": "i24",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Верхние",
+   "pos": {
+    "x": 175,
+    "y": 125
+   },
+   "z": 1500,
+   "w": 350,
+   "d": 250,
+   "h": 700,
+   "rot": 0,
+   "color": "#e4ddcf"
+  },
+  {
+   "id": "i25",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Вытяжка",
+   "pos": {
+    "x": 175,
+    "y": 550
+   },
+   "z": 1600,
+   "w": 350,
+   "d": 600,
+   "h": 600,
+   "rot": 0,
+   "color": "#bfbfbf"
+  },
+  {
+   "id": "i26",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Верхние",
+   "pos": {
+    "x": 175,
+    "y": 1750
+   },
+   "z": 1500,
+   "w": 350,
+   "d": 1800,
+   "h": 700,
+   "rot": 0,
+   "color": "#e4ddcf"
+  },
+  {
+   "id": "i27",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Ящик",
+   "pos": {
+    "x": 300,
+    "y": 2950
+   },
+   "z": 0,
+   "w": 600,
+   "d": 600,
+   "h": 800,
+   "rot": 0,
+   "color": "#cfc5b3"
+  },
+  {
+   "id": "i28",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Духовка",
+   "pos": {
+    "x": 300,
+    "y": 2950
+   },
+   "z": 800,
+   "w": 600,
+   "d": 600,
+   "h": 600,
+   "rot": 0,
+   "color": "#4a4a4a"
+  },
+  {
+   "id": "i29",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "СВЧ",
+   "pos": {
+    "x": 300,
+    "y": 2950
+   },
+   "z": 1400,
+   "w": 600,
+   "d": 600,
+   "h": 450,
+   "rot": 0,
+   "color": "#5a5a5a"
+  },
+  {
+   "id": "i30",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Антресоль",
+   "pos": {
+    "x": 300,
+    "y": 2950
+   },
+   "z": 1850,
+   "w": 600,
+   "d": 600,
+   "h": 350,
+   "rot": 0,
+   "color": "#cfc5b3"
+  },
+  {
+   "id": "i31",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Б-250",
+   "pos": {
+    "x": 300,
+    "y": 125
+   },
+   "z": 0,
+   "w": 600,
+   "d": 250,
+   "h": 900,
+   "rot": 0,
+   "color": "#e4ddcf"
+  },
+  {
+   "id": "i32",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Кровать 120×200",
+   "pos": {
+    "x": 6320,
+    "y": 2150
+   },
+   "z": 0,
+   "w": 2000,
+   "d": 1200,
+   "h": 500,
+   "rot": 0,
+   "color": "#e8c4c4"
+  },
+  {
+   "id": "i33",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Тумба",
+   "pos": {
+    "x": 7120,
+    "y": 1350
+   },
+   "z": 0,
+   "w": 400,
+   "d": 400,
+   "h": 550,
+   "rot": 0,
+   "color": "#c9b49a"
+  },
+  {
+   "id": "i34",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Тумба",
+   "pos": {
+    "x": 7120,
+    "y": 2950
+   },
+   "z": 0,
+   "w": 400,
+   "d": 400,
+   "h": 550,
+   "rot": 0,
+   "color": "#c9b49a"
+  },
+  {
+   "id": "i35",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Стол",
+   "pos": {
+    "x": 5600,
+    "y": 300
+   },
+   "z": 0,
+   "w": 1200,
+   "d": 600,
+   "h": 750,
+   "rot": 0,
+   "color": "#a0785a"
+  },
+  {
+   "id": "i36",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "",
+   "pos": {
+    "x": 5600,
+    "y": 810
+   },
+   "z": 0,
+   "w": 420,
+   "d": 420,
+   "h": 450,
+   "rot": 0,
+   "color": "#8c6b52"
+  },
+  {
+   "id": "i37",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Кровать 120×200",
+   "pos": {
+    "x": 4750,
+    "y": 9850
+   },
+   "z": 0,
+   "w": 1200,
+   "d": 2000,
+   "h": 500,
+   "rot": 0,
+   "color": "#a9bdd1"
+  },
+  {
+   "id": "i38",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Тумба",
+   "pos": {
+    "x": 3950,
+    "y": 9250
+   },
+   "z": 0,
+   "w": 400,
+   "d": 400,
+   "h": 550,
+   "rot": 0,
+   "color": "#c9b49a"
+  },
+  {
+   "id": "i39",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Тумба",
+   "pos": {
+    "x": 5550,
+    "y": 9050
+   },
+   "z": 0,
+   "w": 400,
+   "d": 400,
+   "h": 550,
+   "rot": 0,
+   "color": "#c9b49a"
+  },
+  {
+   "id": "i40",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Стол",
+   "pos": {
+    "x": 3280,
+    "y": 10400
+   },
+   "z": 0,
+   "w": 600,
+   "d": 1100,
+   "h": 750,
+   "rot": 0,
+   "color": "#a0785a"
+  },
+  {
+   "id": "i41",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "",
+   "pos": {
+    "x": 3790,
+    "y": 10400
+   },
+   "z": 0,
+   "w": 420,
+   "d": 420,
+   "h": 450,
+   "rot": 0,
+   "color": "#8c6b52"
+  },
+  {
+   "id": "i42",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Кровать 180×200",
+   "pos": {
+    "x": 1000,
+    "y": 9600
+   },
+   "z": 0,
+   "w": 2000,
+   "d": 1800,
+   "h": 500,
+   "rot": 0,
+   "color": "#c9b8a6"
+  },
+  {
+   "id": "i43",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Тумба",
+   "pos": {
+    "x": 225,
+    "y": 8475
+   },
+   "z": 0,
+   "w": 450,
+   "d": 450,
+   "h": 550,
+   "rot": 0,
+   "color": "#c9b49a"
+  },
+  {
+   "id": "i44",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Тумба",
+   "pos": {
+    "x": 225,
+    "y": 10925
+   },
+   "z": 0,
+   "w": 450,
+   "d": 450,
+   "h": 550,
+   "rot": 0,
+   "color": "#c9b49a"
+  },
+  {
+   "id": "i45",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "ТВ 55\"",
+   "pos": {
+    "x": 2840,
+    "y": 9600
+   },
+   "z": 1000,
+   "w": 60,
+   "d": 1230,
+   "h": 700,
+   "rot": 0,
+   "color": "#222222"
+  },
+  {
+   "id": "i46",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Столик",
+   "pos": {
+    "x": 2670,
+    "y": 10775
+   },
+   "z": 0,
+   "w": 400,
+   "d": 750,
+   "h": 750,
+   "rot": 0,
+   "color": "#e4d2bc"
+  },
+  {
+   "id": "i47",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Зеркало",
+   "pos": {
+    "x": 2850,
+    "y": 10775
+   },
+   "z": 900,
+   "w": 40,
+   "d": 600,
+   "h": 800,
+   "rot": 0,
+   "color": "#d5e4ea"
+  },
+  {
+   "id": "i48",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Ванна 170×75",
+   "pos": {
+    "x": 1350,
+    "y": 4685
+   },
+   "z": 0,
+   "w": 1700,
+   "d": 750,
+   "h": 600,
+   "rot": 0,
+   "color": "#ffffff"
+  },
+  {
+   "id": "i49",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Раковина",
+   "pos": {
+    "x": 2570,
+    "y": 4535
+   },
+   "z": 0,
+   "w": 600,
+   "d": 450,
+   "h": 850,
+   "rot": 0,
+   "color": "#ffffff"
+  },
+  {
+   "id": "i50",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Унитаз",
+   "pos": {
+    "x": 400,
+    "y": 6105
+   },
+   "z": 0,
+   "w": 380,
+   "d": 650,
+   "h": 400,
+   "rot": 0,
+   "color": "#ffffff"
+  },
+  {
+   "id": "i51",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Стир.",
+   "pos": {
+    "x": 2570,
+    "y": 6130
+   },
+   "z": 0,
+   "w": 600,
+   "d": 600,
+   "h": 850,
+   "rot": 0,
+   "color": "#e6e6e6"
+  },
+  {
+   "id": "i52",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Ванна 170×75",
+   "pos": {
+    "x": 6945,
+    "y": 5080
+   },
+   "z": 0,
+   "w": 750,
+   "d": 1700,
+   "h": 600,
+   "rot": 0,
+   "color": "#ffffff"
+  },
+  {
+   "id": "i53",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Раковина",
+   "pos": {
+    "x": 5175,
+    "y": 4460
+   },
+   "z": 0,
+   "w": 450,
+   "d": 600,
+   "h": 850,
+   "rot": 0,
+   "color": "#ffffff"
+  },
+  {
+   "id": "i54",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Унитаз",
+   "pos": {
+    "x": 5350,
+    "y": 5725
+   },
+   "z": 0,
+   "w": 380,
+   "d": 650,
+   "h": 400,
+   "rot": 0,
+   "color": "#ffffff"
+  },
+  {
+   "id": "i55",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Качели",
+   "pos": {
+    "x": 5300,
+    "y": 12650
+   },
+   "z": 0,
+   "w": 800,
+   "d": 800,
+   "h": 1100,
+   "rot": 0,
+   "color": "#c4925a"
+  },
+  {
+   "id": "i56",
+   "level": "L1",
+   "stage": "furniture",
+   "name": "Шв. стенка",
+   "pos": {
+    "x": 3070,
+    "y": 12650
+   },
+   "z": 0,
+   "w": 180,
+   "d": 900,
+   "h": 2400,
+   "rot": 0,
+   "color": "#5e6a71"
+  }
+ ],
+ "devices": [
+  {
+   "id": "d1",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w2",
+    "offset": 3700,
+    "z": 300,
+    "room": "kg"
+   },
+   "circuit": "К4",
+   "frame": "socket",
+   "label": "Холодильник",
+   "note": "Вилка за холодильником: перенос не согласован"
+  },
+  {
+   "id": "d2",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w2",
+    "offset": 2950,
+    "z": 300,
+    "room": "kg"
+   },
+   "circuit": "К2",
+   "frame": "socket",
+   "label": "Духовка (за ящиком колонны)"
+  },
+  {
+   "id": "d3",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w2",
+    "offset": 2950,
+    "z": 1950,
+    "room": "kg"
+   },
+   "circuit": "К5",
+   "frame": "socket",
+   "label": "СВЧ (в антресоли)"
+  },
+  {
+   "id": "d4",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w2",
+    "offset": 1300,
+    "z": 300,
+    "room": "kg"
+   },
+   "circuit": "К3",
+   "frame": "socket",
+   "label": "Посудомойка (в соседнем шкафу)",
+   "note": "Вырез в задней стенке шкафа рабочей зоны"
+  },
+  {
+   "id": "d5",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w2",
+    "offset": 550,
+    "z": 150,
+    "room": "kg"
+   },
+   "circuit": "К1",
+   "frame": "out",
+   "label": "Варочная панель",
+   "note": "Если электрическая; кабель по паспорту панели"
+  },
+  {
+   "id": "d6",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w2",
+    "offset": 550,
+    "z": 2350,
+    "room": "kg"
+   },
+   "circuit": "К5",
+   "frame": "socket",
+   "label": "Вытяжка"
+  },
+  {
+   "id": "d7",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w2",
+    "offset": 1150,
+    "z": 1100,
+    "room": "kg"
+   },
+   "circuit": "К6",
+   "frame": "socket2",
+   "label": "Фартук, рабочая зона"
+  },
+  {
+   "id": "d8",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w2",
+    "offset": 1750,
+    "z": 1100,
+    "room": "kg"
+   },
+   "circuit": "К6",
+   "frame": "socket2",
+   "label": "Фартук, над посудомойкой"
+  },
+  {
+   "id": "d9",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w2",
+    "offset": 1450,
+    "z": 2300,
+    "room": "kg"
+   },
+   "circuit": "С1",
+   "frame": "out",
+   "label": "Блок питания подсветки фартука",
+   "note": "Над шкафами; включение сенсором на профиле"
+  },
+  {
+   "id": "d10",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w1",
+    "offset": 2815,
+    "z": 300,
+    "room": "kg"
+   },
+   "circuit": "Р1",
+   "frame": "socket2",
+   "label": "У дивана: торшер, зарядка",
+   "note": "Сверить с радиаторами"
+  },
+  {
+   "id": "d11",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w8",
+    "offset": 600,
+    "z": 1200,
+    "room": "kg"
+   },
+   "circuit": "Р1",
+   "frame": "socket2+socket2",
+   "label": "За телевизором",
+   "note": "Сверить с кронштейном ТВ"
+  },
+  {
+   "id": "d12",
+   "level": "L1",
+   "stage": "rough",
+   "type": "tv",
+   "host": {
+    "wall": "w8",
+    "offset": 1150,
+    "z": 1200,
+    "room": "kg"
+   },
+   "frame": "tv+lan",
+   "label": "За телевизором: антенна, интернет",
+   "note": "Кабель к слаботочному щитку"
+  },
+  {
+   "id": "d13",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w8",
+    "offset": 1850,
+    "z": 300,
+    "room": "kg"
+   },
+   "circuit": "Р1",
+   "frame": "socket",
+   "label": "Обычная, у тумбы ТВ"
+  },
+  {
+   "id": "d14",
+   "level": "L1",
+   "stage": "rough",
+   "type": "passthrough",
+   "host": {
+    "wall": "w8",
+    "offset": 3100,
+    "z": 900,
+    "room": "kg"
+   },
+   "circuit": "С1",
+   "frame": "pass",
+   "label": "Свет у Амали (снаружи, у ручки двери)",
+   "note": "Внутри до шкафа только 100 мм"
+  },
+  {
+   "id": "d15",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w8",
+    "offset": 3100,
+    "z": 300,
+    "room": "kg"
+   },
+   "circuit": "Р1",
+   "frame": "socket",
+   "label": "Обычная, пылесос"
+  },
+  {
+   "id": "d16",
+   "level": "L1",
+   "stage": "rough",
+   "type": "switch",
+   "host": {
+    "wall": "w9",
+    "offset": 2280,
+    "z": 900,
+    "room": "kg"
+   },
+   "circuit": "С1",
+   "frame": "switch2+switch",
+   "label": "Свет: кухня, стол, гостиная"
+  },
+  {
+   "id": "d17",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w9",
+    "offset": 2280,
+    "z": 300,
+    "room": "kg"
+   },
+   "circuit": "Р1",
+   "frame": "socket2",
+   "label": "У обеденного стола"
+  },
+  {
+   "id": "d18",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w9",
+    "offset": 1000,
+    "z": 300,
+    "room": "kg"
+   },
+   "circuit": "Р1",
+   "frame": "socket2",
+   "label": "Обычная"
+  },
+  {
+   "id": "d19",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w1",
+    "offset": 5120,
+    "z": 850,
+    "room": "art"
+   },
+   "circuit": "Р2",
+   "frame": "socket2+socket2+lan",
+   "label": "У стола",
+   "note": "LAN к слаботочному щитку; сверить с радиатором"
+  },
+  {
+   "id": "d20",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w3",
+    "offset": 500,
+    "z": 300,
+    "room": "art"
+   },
+   "circuit": "Р2",
+   "frame": "socket2",
+   "label": "Обычная"
+  },
+  {
+   "id": "d21",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w3",
+    "offset": 1350,
+    "z": 700,
+    "room": "art"
+   },
+   "circuit": "Р2",
+   "frame": "socket2",
+   "label": "Над тумбой"
+  },
+  {
+   "id": "d22",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w3",
+    "offset": 2950,
+    "z": 700,
+    "room": "art"
+   },
+   "circuit": "Р2",
+   "frame": "socket2+pass",
+   "label": "Над тумбой: розетки, общий свет",
+   "note": "Выключатель по линии С1, розетки по Р2"
+  },
+  {
+   "id": "d23",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_wall",
+   "host": {
+    "wall": "w3",
+    "offset": 2950,
+    "z": 1300,
+    "room": "art"
+   },
+   "circuit": "С1",
+   "frame": "light_wall",
+   "label": "Бра, выключатель на корпусе"
+  },
+  {
+   "id": "d24",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w8",
+    "offset": 800,
+    "z": 300,
+    "room": "art"
+   },
+   "circuit": "Р2",
+   "frame": "socket2",
+   "label": "Обычная"
+  },
+  {
+   "id": "d25",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_wall",
+   "host": {
+    "wall": "w9",
+    "offset": 2070,
+    "z": 2050,
+    "room": "wcm"
+   },
+   "circuit": "С3",
+   "frame": "light_wall",
+   "label": "Подсветка над раковиной",
+   "note": "330 мм от ванны: светильник для зоны 2, класс II"
+  },
+  {
+   "id": "d26",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w12",
+    "offset": 990,
+    "z": 1000,
+    "room": "wcm"
+   },
+   "circuit": "В2",
+   "frame": "socket2",
+   "label": "Фен, щётка",
+   "note": "Зона 3, IP44; перемерить до края ванны"
+  },
+  {
+   "id": "d27",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w12",
+    "offset": 1390,
+    "z": 1000,
+    "room": "wcm"
+   },
+   "circuit": "В1",
+   "frame": "socket",
+   "label": "Стиральная машина",
+   "note": "Зона 3, IP44; перемерить до края ванны"
+  },
+  {
+   "id": "d28",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_wall",
+   "host": {
+    "wall": "w15",
+    "offset": 350,
+    "z": 2050,
+    "room": "wcd"
+   },
+   "circuit": "С3",
+   "frame": "light_wall",
+   "label": "Подсветка над раковиной",
+   "note": "Класс II"
+  },
+  {
+   "id": "d29",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w15",
+    "offset": 790,
+    "z": 1000,
+    "room": "wcd"
+   },
+   "circuit": "В2",
+   "frame": "socket2",
+   "label": "Фен, щётка",
+   "note": "Зона 3, IP44"
+  },
+  {
+   "id": "d30",
+   "level": "L1",
+   "stage": "rough",
+   "type": "passthrough",
+   "host": {
+    "wall": "w3",
+    "offset": 6250,
+    "z": 900,
+    "room": "hall"
+   },
+   "circuit": "С2",
+   "frame": "pass",
+   "label": "Свет прихожей, у входа",
+   "note": "Простенок 180 мм: сверить с наличником"
+  },
+  {
+   "id": "d31",
+   "level": "L1",
+   "stage": "rough",
+   "type": "passthrough",
+   "host": {
+    "wall": "w12",
+    "offset": 90,
+    "z": 900,
+    "room": "hall"
+   },
+   "circuit": "С2",
+   "frame": "cross",
+   "label": "Свет прихожей, у кухни"
+  },
+  {
+   "id": "d32",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w12",
+    "offset": 90,
+    "z": 300,
+    "room": "hall"
+   },
+   "circuit": "Р5",
+   "frame": "socket2",
+   "label": "Обычная, пылесос"
+  },
+  {
+   "id": "d33",
+   "level": "L1",
+   "stage": "rough",
+   "type": "passthrough",
+   "host": {
+    "wall": "w20",
+    "offset": 1350,
+    "z": 900,
+    "room": "hall"
+   },
+   "circuit": "С2",
+   "frame": "pass",
+   "label": "Свет прихожей, у спален"
+  },
+  {
+   "id": "d34",
+   "level": "L1",
+   "stage": "rough",
+   "type": "switch",
+   "host": {
+    "wall": "w14",
+    "offset": 550,
+    "z": 900,
+    "room": "hall"
+   },
+   "circuit": "С3",
+   "frame": "switch2",
+   "label": "Детская ванная: свет, зеркало"
+  },
+  {
+   "id": "d35",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w14",
+    "offset": 550,
+    "z": 300,
+    "room": "hall"
+   },
+   "circuit": "Р5",
+   "frame": "socket2",
+   "label": "Обычная"
+  },
+  {
+   "id": "d36",
+   "level": "L1",
+   "stage": "rough",
+   "type": "passthrough",
+   "host": {
+    "wall": "w19",
+    "offset": 1085,
+    "z": 900,
+    "room": "hall"
+   },
+   "circuit": "С1",
+   "frame": "pass",
+   "label": "Свет у Артура (снаружи, у ручки двери)",
+   "note": "Внутри до шкафа только 100 мм"
+  },
+  {
+   "id": "d37",
+   "level": "L1",
+   "stage": "rough",
+   "type": "passthrough",
+   "host": {
+    "wall": "w20",
+    "offset": 1150,
+    "z": 900,
+    "room": "gdr"
+   },
+   "circuit": "С4",
+   "frame": "pass",
+   "label": "Свет гардероба, вход из прихожей"
+  },
+  {
+   "id": "d38",
+   "level": "L1",
+   "stage": "rough",
+   "type": "switch",
+   "host": {
+    "wall": "w13",
+    "offset": 1900,
+    "z": 900,
+    "room": "gdr"
+   },
+   "circuit": "С3",
+   "frame": "switch2",
+   "label": "Санузел: свет, зеркало"
+  },
+  {
+   "id": "d39",
+   "level": "L1",
+   "stage": "rough",
+   "type": "passthrough",
+   "host": {
+    "wall": "w22",
+    "offset": 200,
+    "z": 900,
+    "room": "mst"
+   },
+   "circuit": "С4",
+   "frame": "pass2",
+   "label": "Свет спальни и гардероба"
+  },
+  {
+   "id": "d40",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w22",
+    "offset": 1050,
+    "z": 1200,
+    "room": "mst"
+   },
+   "circuit": "Р4",
+   "frame": "socket2+tv+lan",
+   "label": "За телевизором",
+   "note": "Сверить с кронштейном; TV и LAN к слаботочке"
+  },
+  {
+   "id": "d41",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w22",
+    "offset": 2070,
+    "z": 900,
+    "room": "mst"
+   },
+   "circuit": "Р4",
+   "frame": "socket2+pass",
+   "label": "Туалетный столик; свет кабинета",
+   "note": "Выключатель по линии Л1, розетки по Р4"
+  },
+  {
+   "id": "d42",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w22",
+    "offset": 2525,
+    "z": 1300,
+    "room": "mst"
+   },
+   "circuit": "С4",
+   "frame": "out",
+   "label": "Подсветка зеркала",
+   "note": "Кнопка на зеркале, высота по модели"
+  },
+  {
+   "id": "d43",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w2",
+    "offset": 8475,
+    "z": 700,
+    "room": "mst"
+   },
+   "circuit": "Р4",
+   "frame": "socket2+cross",
+   "label": "Над тумбой: розетки, общий свет",
+   "note": "Выключатель по линии С4, розетки по Р4"
+  },
+  {
+   "id": "d44",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_wall",
+   "host": {
+    "wall": "w2",
+    "offset": 8475,
+    "z": 1300,
+    "room": "mst"
+   },
+   "circuit": "С4",
+   "frame": "light_wall",
+   "label": "Бра, выключатель на корпусе"
+  },
+  {
+   "id": "d45",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w2",
+    "offset": 10925,
+    "z": 700,
+    "room": "mst"
+   },
+   "circuit": "Р4",
+   "frame": "socket2+pass",
+   "label": "Над тумбой: розетки, общий свет",
+   "note": "Выключатель по линии С4, розетки по Р4"
+  },
+  {
+   "id": "d46",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_wall",
+   "host": {
+    "wall": "w2",
+    "offset": 10925,
+    "z": 1300,
+    "room": "mst"
+   },
+   "circuit": "С4",
+   "frame": "light_wall",
+   "label": "Бра, выключатель на корпусе"
+  },
+  {
+   "id": "d47",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w5",
+    "offset": 500,
+    "z": 700,
+    "room": "amal"
+   },
+   "circuit": "Р3",
+   "frame": "socket2+pass",
+   "label": "Над тумбой: розетки, общий свет",
+   "note": "Не штробить, пока не решена кровать у шкафа"
+  },
+  {
+   "id": "d48",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_wall",
+   "host": {
+    "wall": "w5",
+    "offset": 500,
+    "z": 1300,
+    "room": "amal"
+   },
+   "circuit": "С1",
+   "frame": "light_wall",
+   "label": "Бра, выключатель на корпусе",
+   "note": "Не штробить, пока не решена кровать у шкафа"
+  },
+  {
+   "id": "d49",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w5",
+    "offset": 2750,
+    "z": 300,
+    "room": "amal"
+   },
+   "circuit": "Р3",
+   "frame": "socket2",
+   "label": "Обычная"
+  },
+  {
+   "id": "d50",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w24",
+    "offset": 2570,
+    "z": 300,
+    "room": "amal"
+   },
+   "circuit": "Р3",
+   "frame": "socket2",
+   "label": "Обычная",
+   "note": "Сверить с радиатором"
+  },
+  {
+   "id": "d51",
+   "level": "L1",
+   "stage": "rough",
+   "type": "switch",
+   "host": {
+    "wall": "w24",
+    "offset": 320,
+    "z": 900,
+    "room": "amal"
+   },
+   "circuit": "Л1",
+   "frame": "switch",
+   "label": "Свет зоны отдыха"
+  },
+  {
+   "id": "d52",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w22",
+    "offset": 2430,
+    "z": 850,
+    "room": "amal"
+   },
+   "circuit": "Р3",
+   "frame": "socket2+socket2+lan",
+   "label": "У стола",
+   "note": "LAN к слаботочному щитку"
+  },
+  {
+   "id": "d53",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w22",
+    "offset": 1200,
+    "z": 300,
+    "room": "amal"
+   },
+   "circuit": "Р3",
+   "frame": "socket2",
+   "label": "Обычная"
+  },
+  {
+   "id": "d54",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w23",
+    "offset": 430,
+    "z": 850,
+    "room": "cab"
+   },
+   "circuit": "Л1",
+   "frame": "socket2",
+   "label": "Над столом, длинная часть",
+   "note": "Если лоджия утеплена"
+  },
+  {
+   "id": "d55",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w2",
+    "offset": 12200,
+    "z": 850,
+    "room": "cab"
+   },
+   "circuit": "Л1",
+   "frame": "socket2+socket2+lan",
+   "label": "Над столом: компьютер",
+   "note": "Если лоджия утеплена; LAN к слаботочному щитку"
+  },
+  {
+   "id": "d56",
+   "level": "L1",
+   "stage": "rough",
+   "type": "passthrough",
+   "host": {
+    "wall": "w2",
+    "offset": 12600,
+    "z": 850,
+    "room": "cab"
+   },
+   "circuit": "Л1",
+   "frame": "pass",
+   "label": "Свет кабинета, у рабочего места",
+   "note": "Если лоджия утеплена; иначе только со стороны спальни"
+  },
+  {
+   "id": "d57",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w2",
+    "offset": 12900,
+    "z": 300,
+    "room": "cab"
+   },
+   "circuit": "Л1",
+   "frame": "socket2",
+   "label": "Под столом",
+   "note": "Если лоджия утеплена"
+  },
+  {
+   "id": "d58",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w6",
+    "offset": 2900,
+    "z": 850,
+    "room": "cab"
+   },
+   "circuit": "Л1",
+   "frame": "socket2",
+   "label": "У столика",
+   "note": "Если лоджия утеплена"
+  },
+  {
+   "id": "d59",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket",
+   "host": {
+    "wall": "w24",
+    "offset": 2020,
+    "z": 300,
+    "room": "rest"
+   },
+   "circuit": "Л1",
+   "frame": "socket",
+   "label": "Обычная",
+   "note": "Если лоджия утеплена"
+  },
+  {
+   "id": "d60",
+   "level": "L1",
+   "stage": "rough",
+   "type": "panel",
+   "host": {
+    "wall": "w4",
+    "offset": 1270,
+    "z": 1500,
+    "room": "hall"
+   },
+   "frame": "panel",
+   "label": "Квартирный щит, техотсек шкафа",
+   "note": "Место условное: сверить с вводом застройщика; свободный доступ, вентиляция"
+  },
+  {
+   "id": "d61",
+   "level": "L1",
+   "stage": "rough",
+   "type": "lowv",
+   "host": {
+    "wall": "w4",
+    "offset": 1270,
+    "z": 600,
+    "room": "hall"
+   },
+   "frame": "lowv",
+   "label": "Слаботочный щиток, под квартирным",
+   "note": "Место условное: сверить с вводом застройщика; дверца из пластика для Wi-Fi"
+  },
+  {
+   "id": "d62",
+   "level": "L1",
+   "stage": "rough",
+   "type": "socket2",
+   "host": {
+    "wall": "w4",
+    "offset": 850,
+    "z": 600,
+    "room": "hall"
+   },
+   "circuit": "Р5",
+   "frame": "socket2",
+   "label": "Роутер у слаботочного щитка",
+   "note": "У щитка СС, в том же техотсеке"
+  },
+  {
+   "id": "d63",
+   "level": "L1",
+   "stage": "rough",
+   "type": "pe_box",
+   "host": {
+    "wall": "w13",
+    "offset": 1950,
+    "z": 300,
+    "room": "wcm"
+   },
+   "frame": "kup",
+   "label": "Уравнивание потенциалов, санузел",
+   "note": "Вне зон 0-2, с доступом; место по трубам"
+  },
+  {
+   "id": "d64",
+   "level": "L1",
+   "stage": "rough",
+   "type": "pe_box",
+   "host": {
+    "wall": "w15",
+    "offset": 1140,
+    "z": 300,
+    "room": "wcd"
+   },
+   "frame": "kup",
+   "label": "Уравнивание потенциалов, детская ванная",
+   "note": "Вне зон 0-2, с доступом; место по трубам"
+  },
+  {
+   "id": "d65",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 1300,
+     "y": 900,
+     "z": 2700
+    }
+   },
+   "circuit": "С1",
+   "label": "Кухня",
+   "note": "буква а"
+  },
+  {
+   "id": "d66",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 1300,
+     "y": 2400,
+     "z": 2700
+    }
+   },
+   "circuit": "С1",
+   "label": "Кухня",
+   "note": "буква а"
+  },
+  {
+   "id": "d67",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 2300,
+     "y": 3200,
+     "z": 2700
+    }
+   },
+   "circuit": "С1",
+   "label": "Подвес над столом",
+   "note": "буква б"
+  },
+  {
+   "id": "d68",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 3330,
+     "y": 1300,
+     "z": 2700
+    }
+   },
+   "circuit": "С1",
+   "label": "Гостиная",
+   "note": "буква в"
+  },
+  {
+   "id": "d69",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 3600,
+     "y": 5000,
+     "z": 2700
+    }
+   },
+   "circuit": "С2",
+   "label": "Прихожая",
+   "note": "буква г"
+  },
+  {
+   "id": "d70",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 3600,
+     "y": 7150,
+     "z": 2700
+    }
+   },
+   "circuit": "С2",
+   "label": "Прихожая",
+   "note": "буква г"
+  },
+  {
+   "id": "d71",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 5300,
+     "y": 6825,
+     "z": 2700
+    }
+   },
+   "circuit": "С2",
+   "label": "Прихожая",
+   "note": "буква г"
+  },
+  {
+   "id": "d72",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 6800,
+     "y": 6825,
+     "z": 2700
+    }
+   },
+   "circuit": "С2",
+   "label": "Прихожая",
+   "note": "буква г"
+  },
+  {
+   "id": "d73",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 1900,
+     "y": 7190,
+     "z": 2700
+    }
+   },
+   "circuit": "С4",
+   "label": "Гардероб",
+   "note": "буква д"
+  },
+  {
+   "id": "d74",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 1435,
+     "y": 9750,
+     "z": 2700
+    }
+   },
+   "circuit": "С4",
+   "label": "Мастер-спальня",
+   "note": "буква е"
+  },
+  {
+   "id": "d75",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 1685,
+     "y": 5400,
+     "z": 2700
+    }
+   },
+   "circuit": "С3",
+   "label": "Санузел мастер-спальни",
+   "note": "буква ж"
+  },
+  {
+   "id": "d76",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 1450,
+     "y": 12300,
+     "z": 2700
+    }
+   },
+   "circuit": "Л1",
+   "label": "Кабинет",
+   "note": "буква к"
+  },
+  {
+   "id": "d77",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 5835,
+     "y": 1700,
+     "z": 2700
+    }
+   },
+   "circuit": "С1",
+   "label": "Спальня Амали",
+   "note": "буква л"
+  },
+  {
+   "id": "d78",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 4365,
+     "y": 10450,
+     "z": 2700
+    }
+   },
+   "circuit": "С1",
+   "label": "Спальня Артура",
+   "note": "буква м"
+  },
+  {
+   "id": "d79",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 4300,
+     "y": 12650,
+     "z": 2700
+    }
+   },
+   "circuit": "Л1",
+   "label": "Зона отдыха",
+   "note": "буква н"
+  },
+  {
+   "id": "d80",
+   "level": "L1",
+   "stage": "rough",
+   "type": "light_ceiling",
+   "host": {
+    "pos": {
+     "x": 6000,
+     "y": 5080,
+     "z": 2700
+    }
+   },
+   "circuit": "С3",
+   "label": "Ванная детская",
+   "note": "буква п"
+  }
+ ],
+ "circuits": [
+  {
+   "id": "К1",
+   "name": "К1",
+   "kw": 7.2,
+   "breakerA": 32,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×6"
+  },
+  {
+   "id": "К2",
+   "name": "К2",
+   "kw": 3.5,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "К3",
+   "name": "К3",
+   "kw": 2.2,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "К4",
+   "name": "К4",
+   "kw": 0.5,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "К5",
+   "name": "К5",
+   "kw": 1.5,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "К6",
+   "name": "К6",
+   "kw": 3.5,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "В1",
+   "name": "В1",
+   "kw": 2.3,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "В2",
+   "name": "В2",
+   "kw": 2.2,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "Р1",
+   "name": "Р1",
+   "kw": 2.5,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "Р2",
+   "name": "Р2",
+   "kw": 2,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "Р3",
+   "name": "Р3",
+   "kw": 2,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "Р4",
+   "name": "Р4",
+   "kw": 2,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "Р5",
+   "name": "Р5",
+   "kw": 2,
+   "breakerA": 16,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "Л1",
+   "name": "Л1",
+   "kw": 1.5,
+   "breakerA": 10,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×2,5"
+  },
+  {
+   "id": "С1",
+   "name": "С1",
+   "kw": 0.4,
+   "breakerA": 10,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×1,5"
+  },
+  {
+   "id": "С2",
+   "name": "С2",
+   "kw": 0.3,
+   "breakerA": 10,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×1,5"
+  },
+  {
+   "id": "С3",
+   "name": "С3",
+   "kw": 0.2,
+   "breakerA": 10,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×1,5"
+  },
+  {
+   "id": "С4",
+   "name": "С4",
+   "kw": 0.3,
+   "breakerA": 10,
+   "curve": "C",
+   "cable": "ВВГнг(А)-LS 3×1,5"
+  }
+ ],
+ "cables": [],
+ "views": [
+  {
+   "id": "existing",
+   "name": "Как есть",
+   "mode": "2d",
+   "stages": [
+    "existing"
+   ],
+   "disciplines": [
+    "arch"
+   ]
+  },
+  {
+   "id": "demolition",
+   "name": "Демонтаж",
+   "mode": "2d",
+   "stages": [
+    "existing",
+    "demolition"
+   ],
+   "disciplines": [
+    "arch"
+   ]
+  },
+  {
+   "id": "rough",
+   "name": "Черновой",
+   "mode": "2d",
+   "stages": [
+    "existing",
+    "rough"
+   ],
+   "disciplines": [
+    "arch",
+    "electric",
+    "water"
+   ]
+  },
+  {
+   "id": "electric",
+   "name": "Электрика",
+   "mode": "2d",
+   "stages": [
+    "existing",
+    "rough",
+    "finish"
+   ],
+   "disciplines": [
+    "arch",
+    "electric"
+   ]
+  },
+  {
+   "id": "finish",
+   "name": "Чистовой",
+   "mode": "2d",
+   "stages": [
+    "existing",
+    "rough",
+    "finish"
+   ],
+   "disciplines": [
+    "arch",
+    "finish",
+    "electric"
+   ]
+  },
+  {
+   "id": "furniture",
+   "name": "Мебель",
+   "mode": "2d",
+   "stages": [
+    "existing",
+    "rough",
+    "finish",
+    "furniture"
+   ],
+   "disciplines": [
+    "arch",
+    "furniture"
+   ]
+  },
+  {
+   "id": "all3d",
+   "name": "Всё вместе",
+   "mode": "3d",
+   "stages": [
+    "existing",
+    "rough",
+    "finish",
+    "furniture"
+   ],
+   "disciplines": [
+    "arch",
+    "electric",
+    "water",
+    "hvac",
+    "finish",
+    "furniture"
+   ]
+  }
+ ]
+}

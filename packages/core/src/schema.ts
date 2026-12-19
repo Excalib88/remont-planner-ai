@@ -35,6 +35,8 @@ export const Opening = z.object({
   height: z.number().positive(),
   sill: z.number().min(0).default(0),
   hinge: z.enum(["start", "end"]).optional(),
+  /** Комната, в которую открывается дверь / с которой снята привязка. */
+  room: z.string().optional(),
 });
 export type Opening = z.infer<typeof Opening>;
 
@@ -43,6 +45,8 @@ export const Room = z.object({
   level: z.string().default("L1"),
   name: z.string(),
   walls: z.array(z.string()).min(3),
+  /** Внутренний контур по чистовым стенам (кэш для отрисовки и площади). */
+  outline: z.array(Pt).optional(),
 });
 export type Room = z.infer<typeof Room>;
 
@@ -67,10 +71,12 @@ export const Device = z.object({
   ...base,
   type: DeviceType,
   host: z.union([
-    z.object({ wall: z.string(), offset: z.number().min(0), z: z.number() }),
+    z.object({ wall: z.string(), offset: z.number().min(0), z: z.number(), room: z.string().optional() }),
     z.object({ pos: Pt3 }),
   ]),
   circuit: z.string().optional(),
+  /** Рамка из нескольких постов, например «socket2+lan». */
+  frame: z.string().optional(),
   label: z.string().optional(),
   note: z.string().optional(),
 });
