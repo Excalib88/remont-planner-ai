@@ -8,7 +8,7 @@ const DEV_COLOR: Record<string, number> = {
 };
 const CIRCUIT_COLORS = [0xe6194b, 0x3cb44b, 0x4363d8, 0xf58231, 0x911eb4, 0x008080, 0x9a6324, 0x800000, 0x808000, 0x000075];
 
-export interface View3D { update(p: Project): void; resize(): void; setOpts(o: Partial<Opts>): void; el: HTMLCanvasElement }
+export interface View3D { move(forward: number, right: number, fast?: boolean): void; zoom(k: number): void; turn(deg: number): void; top(): void; home(): void; update(p: Project): void; resize(): void; setOpts(o: Partial<Opts>): void; el: HTMLCanvasElement }
 interface Opts { wallsOpacity: number; heights: boolean; cables: boolean; furniture: boolean }
 
 /** Проект (мм, Y вниз, Z вверх) → three (X, Y=вверх, Z=вниз по плану), единицы — метры. */
@@ -31,6 +31,14 @@ export function mount3d(host: HTMLElement): View3D {
   const tip = document.createElement("div");
   tip.style.cssText = "position:absolute;pointer-events:none;background:#000c;color:#fff;padding:2px 6px;font:12px Arial;border-radius:3px;display:none";
   host.appendChild(tip);
+  const pad = document.createElement("div");
+  pad.style.cssText = "position:absolute;left:10px;bottom:10px;display:grid;grid-template-columns:repeat(5,34px);gap:3px;font:16px Arial";
+  const btn = (t: string, title: string, f: () => void, col?: string, row?: string) => { const b = document.createElement("button"); b.textContent = t; b.title = title; b.style.cssText = `height:30px;${col ? `grid-column:${col};` : ""}${row ? `grid-row:${row};` : ""}`; let timer = 0; b.onpointerdown = () => { f(); timer = window.setInterval(f, 60); }; const stop = () => clearInterval(timer); b.onpointerup = b.onpointerleave = stop; pad.appendChild(b); return b; };
+  btn("↑", "Вперёд (стрелка вверх)", () => api.move(1, 0), "2", "1"); btn("↶", "Повернуть влево (Q)", () => api.turn(-3), "1", "1"); btn("↷", "Повернуть вправо (E)", () => api.turn(3), "3", "1");
+  btn("←", "Влево (стрелка влево)", () => api.move(0, -1), "1", "2"); btn("↓", "Назад (стрелка вниз)", () => api.move(-1, 0), "2", "2"); btn("→", "Вправо (стрелка вправо)", () => api.move(0, 1), "3", "2");
+  btn("＋", "Приблизить (+)", () => api.zoom(1.06), "4", "1"); btn("－", "Отдалить (−)", () => api.zoom(1 / 1.06), "4", "2");
+  btn("⬒", "Сверху", () => api.top(), "5", "1"); btn("⌂", "Сбросить камеру (Home)", () => api.home(), "5", "2");
+  host.appendChild(pad);
   const tag = (o: THREE.Object3D, t: string) => { o.userData.tip = t; return o; };
 
   const sprite = (text: string) => {
@@ -102,16 +110,38 @@ export function mount3d(host: HTMLElement): View3D {
     if (hit) { tip.textContent = hit.object.userData.tip; tip.style.left = e.clientX - r.left + 12 + "px"; tip.style.top = e.clientY - r.top + 12 + "px"; }
   });
   new ResizeObserver(() => resize()).observe(host);
+  const flat = () => { const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; return f.lengthSq() < 1e-6 ? new THREE.Vector3(0, 0, -1) : f.normalize(); };
+  let homePos: { p: THREE.Vector3; t: THREE.Vector3 } | null = null;
+  const api = {
+    move(forward: number, right: number, fast = false) {
+      const dist = camera.position.distanceTo(controls.target);
+      const step = Math.max(0.15, dist * 0.06) * (fast ? 3 : 1);
+      const f = flat(), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0));
+      const d = f.multiplyScalar(forward * step).add(r.multiplyScalar(right * step));
+      camera.position.add(d); controls.target.add(d);
+    },
+    zoom(k: number) { // k>1 — приблизить
+      const off = camera.position.clone().sub(controls.target);
+      const len = Math.max(0.5, Math.min(80, off.length() / k));
+      camera.position.copy(controls.target).add(off.setLength(len));
+    },
+    turn(deg: number) { // поворот вокруг цели
+      const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(new THREE.Vector3(0, 1, 0), (deg * Math.PI) / 180);
+      camera.position.copy(controls.target).add(off);
+    },
+    top() { const l = camera.position.distanceTo(controls.target); camera.position.set(controls.target.x, controls.target.y + l, controls.target.z + 0.01); },
+    home() { if (homePos) { camera.position.copy(homePos.p); controls.target.copy(homePos.t); } },
+  };
   const loop = () => { requestAnimationFrame(loop); if (host.offsetParent) { controls.update(); renderer.render(scene, camera); } };
   loop();
   return {
-    el: renderer.domElement, resize,
+    el: renderer.domElement, resize, ...api,
     update(p) {
       const first = !last; last = p; build();
       if (first && p.walls.length) {
         const xs = p.walls.flatMap((w) => [w.a.x, w.b.x]), ys = p.walls.flatMap((w) => [w.a.y, w.b.y]);
         const cx = ((Math.min(...xs) + Math.max(...xs)) / 2) * M, cy = ((Math.min(...ys) + Math.max(...ys)) / 2) * M, span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * M;
-        controls.target.set(cx, 1, cy); camera.position.set(cx + span * 0.4, span * 0.9, cy + span * 0.9);
+        controls.target.set(cx, 1, cy); camera.position.set(cx + span * 0.4, span * 0.9, cy + span * 0.9); homePos = { p: camera.position.clone(), t: controls.target.clone() };
       }
     },
     setOpts(o) { Object.assign(opts, o); build(); },
