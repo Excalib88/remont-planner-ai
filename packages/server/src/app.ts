@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import { drawingPackageHtml, toDxf, checkProject, panelCalc, panelSvg, cableJournalCsv, panelFrontSvg, waterSchemeSvg, type Role } from "@rpai/core";
+import { drawingPackageHtml, toDxf, checkProject, panelCalc, panelSvg, cableJournalCsv, panelFrontSvg, waterSchemeSvg, estimate, estimateToCsv, estimateHtml, type Role } from "@rpai/core";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,12 +60,35 @@ export function createApp(store: Store, manager?: ProjectManager): Server {
         } catch (e) { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: (e as Error).message })); }
         return;
       }
+      if (manager && url.pathname.startsWith("/api/models")) {
+        try {
+          if (req.method === "POST") { const b = JSON.parse(await body(req)) as { base64: string }; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ok: true, id: manager.saveModel(Buffer.from(b.base64, "base64")) })); return; }
+          const f = manager.modelPath(url.pathname.split("/").pop() ?? ""); if (!f) { res.statusCode = 404; res.end(); return; }
+          res.setHeader("content-type", "model/gltf-binary"); res.end(readFileSync(f)); return;
+        } catch (e) { res.statusCode = 400; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ok: false, error: (e as Error).message })); return; }
+      }
       if (manager && url.pathname.startsWith("/api/presets")) {
         res.setHeader("content-type", "application/json");
         try {
           if (req.method === "GET") { res.end(JSON.stringify(manager.presets())); return; }
           if (req.method === "POST") { res.end(JSON.stringify({ ok: true, preset: manager.savePreset(JSON.parse(await body(req))) })); return; }
           if (req.method === "DELETE") { manager.deletePreset(decodeURIComponent(url.pathname.split("/").pop()!)); res.end(JSON.stringify({ ok: true })); return; }
+        } catch (e) { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: (e as Error).message })); return; }
+      }
+      if (manager && url.pathname.startsWith("/api/estimate")) {
+        const q = url.searchParams, o = { wall: (q.get("wall") === "wallpaper" ? "wallpaper" : "paint") as "paint" | "wallpaper", contingencyPct: Number(q.get("contingency") ?? 10), includeWorks: q.get("works") !== "0", includeMaterials: q.get("materials") !== "0" };
+        const e = estimate(store.project, manager.prices(), o);
+        if (url.pathname.endsWith(".csv")) { res.setHeader("content-type", "text/csv; charset=utf-8"); res.setHeader("content-disposition", 'attachment; filename="smeta.csv"'); res.end("\ufeff" + estimateToCsv(e)); return; }
+        if (url.pathname.endsWith(".html")) { res.setHeader("content-type", "text/html; charset=utf-8"); res.end(estimateHtml(store.project, e)); return; }
+        res.setHeader("content-type", "application/json"); res.end(JSON.stringify(e)); return;
+      }
+      if (manager && url.pathname.startsWith("/api/prices")) {
+        res.setHeader("content-type", "application/json");
+        try {
+          if (req.method === "GET") { res.end(JSON.stringify(manager.prices())); return; }
+          if (req.method === "POST" && url.pathname.endsWith("/rule")) { res.end(JSON.stringify({ ok: true, rule: manager.addRule(JSON.parse(await body(req))) })); return; }
+          if (req.method === "POST") { const b = JSON.parse(await body(req)); manager.setPrice(b.id, Number(b.price)); res.end(JSON.stringify({ ok: true })); return; }
+          if (req.method === "DELETE") { manager.resetPrice(decodeURIComponent(url.pathname.split("/").pop()!)); res.end(JSON.stringify({ ok: true })); return; }
         } catch (e) { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: (e as Error).message })); return; }
       }
       if (url.pathname === "/api/ops" && req.method === "POST") {

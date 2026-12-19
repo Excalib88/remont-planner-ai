@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 /** Процедурные модели мебели и сантехники. Метры. Начало — центр основания; ширина по X, глубина по Z, высота по Y; «перед» — +Z, «зад» — −Z. */
@@ -55,6 +56,45 @@ export function buildModel(kind: string, W: number, D: number, H: number, color:
       const leg = mat(lighten(c, 0.6), { rough: 0.5 });
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(0.06, H - 0.04, 0.06, sx * (W / 2 - 0.06), 0, sz * (D / 2 - 0.06), leg);
       if (kind === "desk" && W > 0.9) { b.box(0.4, H - 0.05, D - 0.1, W / 2 - 0.25, 0, 0, mat(lighten(c, 0.9)), 0.01); for (let i = 0; i < 3; i++) b.box(0.3, 0.008, 0.02, W / 2 - 0.25, 0.15 + i * 0.2, D / 2 - 0.04, STEEL()); }
+      break;
+    }
+    case "chair": case "stool": {
+      const wood = mat(c, { rough: 0.55 }), seatH = kind === "stool" ? H : Math.min(0.46, H * 0.5);
+      b.box(W, 0.04, D, 0, seatH - 0.04, 0, mat(lighten(c, 1.05), { rough: 0.6 }), 0.012);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(0.035, seatH - 0.04, 0.035, sx * (W / 2 - 0.03), 0, sz * (D / 2 - 0.03), wood);
+      if (kind === "chair") { b.box(W - 0.02, H - seatH - 0.02, 0.03, 0, seatH, -D / 2 + 0.03, wood, 0.01); for (const sx of [-1, 1]) b.box(0.03, H - seatH, 0.03, sx * (W / 2 - 0.03), seatH, -D / 2 + 0.03, wood); }
+      else b.cyl(Math.min(W, D) / 2, Math.min(W, D) / 2, 0.005, 0, H * 0.3, 0, wood);
+      break;
+    }
+    case "armchair": {
+      const fab = mat(c, { rough: 0.95 }), dark = mat(lighten(c, 0.85), { rough: 0.95 });
+      b.box(W, 0.12, D, 0, 0.08, 0, mat("#3a3a3a"), 0.02);
+      b.box(W - 0.3, 0.2, D - 0.25, 0, 0.2, 0.06, fab, 0.07);
+      b.box(W, 0.5, 0.22, 0, 0.2, -D / 2 + 0.11, dark, 0.08);
+      for (const sx of [-1, 1]) b.box(0.15, 0.3, D, sx * (W / 2 - 0.075), 0.2, 0, dark, 0.07);
+      for (const x of [-W / 2 + 0.08, W / 2 - 0.08]) for (const z of [-D / 2 + 0.08, D / 2 - 0.08]) b.cyl(0.025, 0.02, 0.08, x, 0, z, mat("#222"));
+      break;
+    }
+    case "table_round": {
+      const top = mat(c, { rough: 0.4 });
+      b.cyl(W / 2, W / 2, 0.04, 0, H - 0.04, 0, top, "y", 40); b.cyl(0.05, 0.08, H - 0.08, 0, 0, 0, mat(lighten(c, 0.6)));
+      b.cyl(W * 0.22, W * 0.22, 0.03, 0, 0, 0, mat(lighten(c, 0.6)));
+      break;
+    }
+    case "bookshelf": {
+      const m = mat(c, { rough: 0.6 }); const rows = Math.max(3, Math.round(H / 0.38));
+      b.box(0.025, H, D, -W / 2 + 0.0125, 0, 0, m); b.box(0.025, H, D, W / 2 - 0.0125, 0, 0, m); b.box(W, H, 0.01, 0, 0, -D / 2 + 0.005, mat(lighten(c, 0.8)));
+      for (let i = 0; i <= rows; i++) b.box(W - 0.05, 0.022, D - 0.01, 0, i * ((H - 0.022) / rows), 0, m);
+      const cols = ["#c0504d", "#4f81bd", "#9bbb59", "#8064a2", "#f79646", "#4bacc6"]; let k = 0;
+      for (let i = 0; i < rows; i += 2) { let x = -W / 2 + 0.06; const y = i * ((H - 0.022) / rows) + 0.022; while (x < W / 2 - 0.12) { const bw = 0.025 + ((k * 7) % 3) * 0.01, bh = 0.2 + ((k * 5) % 4) * 0.025; b.box(bw, Math.min(bh, (H - 0.022) / rows - 0.04), D * 0.7, x + bw / 2, y, 0, mat(cols[k % cols.length]!, { rough: 0.8 })); x += bw + 0.004; k++; } }
+      break;
+    }
+    case "kitchen_hob": {
+      b.box(W, H - 0.04, D, 0, 0, 0, mat(c, { rough: 0.55 }), 0.005);
+      const front = D / 2 + 0.004; b.box(W - 0.01, H * 0.6, 0.018, 0, 0.1, front, mat(lighten(c, 1.04), { rough: 0.4 }), 0.004); b.box(W * 0.6, 0.012, 0.02, 0, H - 0.12, front + 0.018, STEEL());
+      b.box(W + 0.01, 0.04, D + 0.02, 0, H - 0.04, 0.01, mat("#2d2f33", { rough: 0.25 }), 0.004);
+      b.box(W - 0.08, 0.008, D - 0.1, 0, H, 0, mat("#101215", { rough: 0.08, metal: 0.3 }));
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) b.cyl(0.07, 0.07, 0.004, x * W * 0.2, H + 0.008, z * D * 0.2, mat("#444"));
       break;
     }
     case "side_table": case "pouf": case "nightstand": {
@@ -166,4 +206,20 @@ export function buildDevice(type: string, color: number): THREE.Group {
   else if (type === "switch" || type === "passthrough") { b.box(0.086, 0.086, 0.012, 0, -0.043, 0, white, 0.006); b.box(0.045, 0.06, 0.008, 0, -0.043, 0.008, mat("#e6e6df", { rough: 0.5 }), 0.004); b.box(0.01, 0.01, 0.01, 0.03, -0.01, 0.012, mat(color, { emissive: 0.6 })); }
   else { b.box(0.086, 0.086, 0.012, 0, -0.043, 0, white, 0.006); b.cyl(0.03, 0.03, 0.004, 0, -0.043, 0.008, mat("#d9d9d0"), "z"); b.box(0.01, 0.01, 0.01, 0.03, -0.01, 0.012, mat(color, { emissive: 0.6 })); }
   return b.g;
+}
+
+const glbCache = new Map<string, Promise<THREE.Object3D>>();
+/** Загруженная 3D-модель (.glb): вписывается в габариты W×D×H (метры), низ по центру в начале координат, «перед» — +Z. Пока грузится — прозрачный каркас. */
+export function glbModel(id: string, W: number, D: number, H: number, onLoad?: () => void): THREE.Group {
+  const g = new THREE.Group();
+  const ph = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), new THREE.MeshBasicMaterial({ color: 0x8899aa, wireframe: true })); ph.position.y = H / 2; g.add(ph);
+  if (!glbCache.has(id)) glbCache.set(id, new GLTFLoader().loadAsync(`/api/models/${id}`).then((r) => r.scene));
+  void glbCache.get(id)!.then((src) => {
+    const m = src.clone(true), box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    m.position.sub(new THREE.Vector3(c.x, box.min.y, c.z)); const wrap = new THREE.Group(); wrap.add(m);
+    wrap.scale.set(W / (size.x || 1), H / (size.y || 1), D / (size.z || 1));
+    wrap.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { me.castShadow = me.receiveShadow = true; } });
+    g.remove(ph); g.add(wrap); onLoad?.();
+  }).catch(() => { (ph.material as THREE.MeshBasicMaterial).color.set(0xcc4444); });
+  return g;
 }

@@ -193,3 +193,20 @@ describe("плитка, нормы, щит, чертежи", () => {
     expect(toDxf(s.project)).toContain("WALLS");
   });
 });
+
+import { estimate, DEFAULT_PRICES, estimateToCsv } from "../src/index.js";
+describe("смета", () => {
+  it("считает материалы и работы по ведомости, учитывает ручные позиции и отделку стен", () => {
+    const s = roomProject();
+    s.apply([{ op: "add", collection: "rooms", element: { id: "k", name: "Спальня", walls: ["a", "b", "c", "d"], outline: [{ x: 0, y: 3000 }, { x: 3000, y: 3000 }, { x: 3000, y: 5000 }, { x: 0, y: 5000 }] } },
+      { op: "add", collection: "extras", element: { id: "x1", name: "Вывоз мусора", qty: 1, price: 15000, unit: "рейс", type: "work", section: "Прочее" } }]);
+    const e = estimate(s.project, DEFAULT_PRICES, { wall: "paint", contingencyPct: 10 });
+    expect(e.lines.some((l) => l.rule === "m-floor" && l.sum > 0)).toBe(true);
+    expect(e.lines.some((l) => l.rule === "w-floor-tile")).toBe(true);
+    expect(e.lines.some((l) => l.rule === "m-wallpaper")).toBe(false);
+    expect(estimate(s.project, DEFAULT_PRICES, { wall: "wallpaper" }).lines.some((l) => l.rule === "m-wallpaper")).toBe(true);
+    expect(e.total).toBe(e.materials + e.works + e.contingency);
+    expect(e.lines.find((l) => l.manual)!.sum).toBe(15000);
+    expect(estimateToCsv(e)).toContain("ИТОГО");
+  });
+});

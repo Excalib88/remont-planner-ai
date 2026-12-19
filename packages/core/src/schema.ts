@@ -127,6 +127,10 @@ export const Pipe = z.object({
 });
 export type Pipe = z.infer<typeof Pipe>;
 
+/** Ручная позиция сметы (сверх рассчитанных из модели). */
+export const Extra = z.object({ id: z.string().min(1), name: z.string(), unit: z.string().default("шт."), qty: z.number().nonnegative(), price: z.number().nonnegative(), type: z.enum(["material", "work"]).default("work"), section: z.string().default("Прочее") });
+export type Extra = z.infer<typeof Extra>;
+
 export const Texture = z.object({ id: z.string().min(1), name: z.string().optional(), data: z.string() });
 export type Texture = z.infer<typeof Texture>;
 
@@ -156,11 +160,12 @@ export const Project = z.object({
   pipes: z.array(Pipe).default([]),
   /** Загруженные текстуры (картинки обоев, пола, мебели) как data URL. */
   textures: z.array(Texture).default([]),
+  extras: z.array(Extra).default([]),
   views: z.array(View),
 });
 export type Project = z.infer<typeof Project>;
 
-export const COLLECTIONS = ["walls", "openings", "rooms", "items", "devices", "circuits", "cables", "pipes", "textures", "views"] as const;
+export const COLLECTIONS = ["walls", "openings", "rooms", "items", "devices", "circuits", "cables", "pipes", "textures", "extras", "views"] as const;
 export type Collection = (typeof COLLECTIONS)[number];
 
-export const ELEMENT_SCHEMAS = { walls: Wall, openings: Opening, rooms: Room, items: Item, devices: Device, circuits: Circuit, cables: Cable, pipes: Pipe, textures: Texture, views: View } as const;
+export const ELEMENT_SCHEMAS = { walls: Wall, openings: Opening, rooms: Room, items: Item, devices: Device, circuits: Circuit, cables: Cable, pipes: Pipe, textures: Texture, extras: Extra, views: View } as const;

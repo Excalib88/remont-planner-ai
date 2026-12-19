@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync, copyFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BUILTIN_PRESETS, Preset, Project, Store, createProject } from "@rpai/core";
+import { BUILTIN_PRESETS, DEFAULT_PRICES, Preset, type PriceRule, Project, Store, createProject } from "@rpai/core";
 
 const EXT = ".rpai.json";
 export interface ProjectInfo { name: string; file: string; mtime: number; title: string; walls: number; rooms: number; current: boolean }
@@ -67,6 +68,34 @@ export class ProjectManager {
     const r = raw as Record<string, unknown>; const p = Preset.parse({ ...r, id: r.id || `u${Date.now().toString(36)}` });
     const all = this.userPresets().filter((x) => x.id !== p.id); all.push(p); writeFileSync(this.presetFile, JSON.stringify(all, null, 1)); return p;
   }
+  // ---- 3D-модели (.glb) для пресетов ----
+  private get modelDir() { const d = join(this.dir, "models"); mkdirSync(d, { recursive: true }); return d; }
+  saveModel(buf: Buffer): string {
+    if (buf.length < 12 || buf.subarray(0, 4).toString() !== "glTF") throw new Error("Нужен файл .glb (бинарный glTF)");
+    if (buf.length > 40 * 1024 * 1024) throw new Error("Файл больше 40 МБ");
+    const id = createHash("sha1").update(buf).digest("hex").slice(0, 16); writeFileSync(join(this.modelDir, id + ".glb"), buf); return id;
+  }
+  modelPath(id: string): string | null { if (!/^[a-f0-9]{16}$/.test(id)) return null; const f = join(this.modelDir, id + ".glb"); return existsSync(f) ? f : null; }
+
+  // ---- прайс: образец + правки + свои позиции ----
+  private get priceFile() { return join(this.dir, "prices.json"); }
+  private priceState(): { overrides: Record<string, number>; custom: PriceRule[] } { try { const j = JSON.parse(readFileSync(this.priceFile, "utf-8")); return { overrides: j.overrides ?? {}, custom: j.custom ?? [] }; } catch { return { overrides: {}, custom: [] }; } }
+  private savePrices(st: { overrides: Record<string, number>; custom: PriceRule[] }) { writeFileSync(this.priceFile, JSON.stringify(st, null, 1)); }
+  prices(): (PriceRule & { base?: number; custom?: boolean })[] {
+    const st = this.priceState();
+    return [...DEFAULT_PRICES.map((r) => ({ ...r, base: r.price, price: st.overrides[r.id] ?? r.price })), ...st.custom.map((r) => ({ ...r, custom: true }))];
+  }
+  setPrice(id: string, price: number): void {
+    if (!(price >= 0)) throw new Error("Цена должна быть числом ≥ 0");
+    const st = this.priceState(); const c = st.custom.find((r) => r.id === id);
+    if (c) c.price = price; else if (DEFAULT_PRICES.some((r) => r.id === id)) st.overrides[id] = price; else throw new Error(`Нет позиции прайса «${id}»`);
+    this.savePrices(st);
+  }
+  addRule(r: { name: string; type: "material" | "work"; unit: string; price: number; match: string }): PriceRule {
+    new RegExp(r.match); const st = this.priceState(); const rule: PriceRule = { id: `c-${Date.now().toString(36)}`, ...r }; st.custom.push(rule); this.savePrices(st); return rule;
+  }
+  resetPrice(id: string): void { const st = this.priceState(); delete st.overrides[id]; st.custom = st.custom.filter((r) => r.id !== id); this.savePrices(st); }
+
   deletePreset(id: string): void { writeFileSync(this.presetFile, JSON.stringify(this.userPresets().filter((x) => x.id !== id), null, 1)); }
 }
 const z_arr = (a: unknown): Preset[] => (Array.isArray(a) ? a.map((x) => Preset.parse(x)) : []);

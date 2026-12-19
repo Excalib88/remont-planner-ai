@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { buildModel, buildDevice } from "./models3d.js";
+import { buildModel, buildDevice, glbModel } from "./models3d.js";
 import { floorTexture, wallTexture, userTexture } from "./textures.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { DEVICE_INFO, inferKind, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
@@ -159,7 +159,7 @@ export function mount3d(host: HTMLElement): View3D {
       const kind = it.kind ?? inferKind(it.name, it.z, it.h);
       const col = it.color ?? KIND_COLOR[kind] ?? "#cfcfcf";
       const bed = kind === "bed", swap = bed && it.w > it.d;
-      const mdl = buildModel(kind, (swap ? it.d : it.w) * M, (swap ? it.w : it.d) * M, it.h * M, col);
+      const mdl = kind.startsWith("glb:") ? glbModel(kind.slice(4), it.w * M, it.d * M, it.h * M) : buildModel(kind, (swap ? it.d : it.w) * M, (swap ? it.w : it.d) * M, it.h * M, col);
       let th = ((it.rot ?? 0) + (swap ? 90 : 0)) * Math.PI / 180;
       const n = nearestWallDir(it.pos.x, it.pos.y); let bk = 0, bd = -2;
       for (let k = 0; k < 4; k++) { const a2 = th + (k * Math.PI) / 2, dp = -Math.sin(a2) * n.x + Math.cos(a2) * n.y; if (dp > bd + 1e-6) { bd = dp; bk = k; } }
@@ -172,6 +172,7 @@ export function mount3d(host: HTMLElement): View3D {
       const fx = FIXTURES[d.type];
       if (fx) {
         const b = fixtureBox(p, d); if (!b) continue;
+        if (p.items.some((it) => inferKind(it.name, it.z, it.h) === d.type && Math.hypot(it.pos.x - b.x, it.pos.y - b.y) < 900)) continue; // предмет плана уже рисует эту модель
         const m = buildModel(d.type, b.w * M, b.d * M, b.h * M, fx.color);
         m.position.copy(P(b.x, b.y, b.z0)); m.rotation.y = -b.rot;
         root.add(tag(m, `${fx.name}${d.label ? ` · ${d.label}` : ""}`));
