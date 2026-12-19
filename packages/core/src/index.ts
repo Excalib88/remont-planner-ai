@@ -8,3 +8,4 @@ export * from "./editor.js";
 export * from "./solid3d.js";
 export * from "./electric.js";
 export * from "./devices.js";
+export * from "./quantities.js";

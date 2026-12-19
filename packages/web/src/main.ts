@@ -1,6 +1,6 @@
 import { mount3d, type View3D } from "./view3d.js";
 import {
-  routeCircuit, cableTotals, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
+  routeCircuit, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
   rectCorners, snapPoint, DEVICE_INFO, frameText, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
 } from "@rpai/core";
 
@@ -333,6 +333,21 @@ function showTotals() {
   if (el2) el2.textContent = project.cables.length ? ` кабеля всего ${t.totalMeters} м` : "";
 }
 
+function showBill() {
+  if (!project) return;
+  const lines = billOfMaterials(project);
+  let sec = "";
+  const rows = lines.map((l) => `${l.section !== sec ? `<tr><th colspan="4" style="text-align:left;background:#ddd">${(sec = l.section)}</th></tr>` : ""}<tr><td>${l.item}</td><td style="text-align:right"><b>${l.qty}</b></td><td>${l.unit}</td><td style="color:#666">${l.note ?? ""}</td></tr>`).join("");
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;inset:5% 10%;background:#fff;border:2px solid #222;z-index:9;overflow:auto;padding:12px;box-shadow:0 0 30px #0008";
+  box.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:8px"><b style="font-size:16px;flex:1">Ведомость материалов и объёмов</b><button id="csv">Скачать CSV</button><button id="cl">Закрыть</button></div><table style="border-collapse:collapse;width:100%" border="1" cellpadding="3">${rows}</table><p style="color:#666">Объёмы считаются из модели. Мокрые комнаты (санузел, ванная) — плитка, остальные — напольное покрытие. Запасы: пол и плитка 10%, кабель 10% + 15 см на каждый конец.</p>`;
+  document.body.appendChild(box);
+  box.querySelector<HTMLButtonElement>("#cl")!.onclick = () => box.remove();
+  box.querySelector<HTMLButtonElement>("#csv")!.onclick = () => {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + billToCsv(lines)], { type: "text/csv;charset=utf-8" })); a.download = "vedomost.csv"; a.click();
+  };
+}
+
 // ---------- панели ----------
 function setTool(t: Tool) { tool = t; chain = []; typed = ""; calibPts = []; bar(); updateHint(); drawOver(); svg.style.cursor = t === "select" ? "default" : "crosshair"; }
 function updateHint() { $("#hint").textContent = TOOLS.find((x) => x.id === tool)!.hint; }
@@ -352,7 +367,7 @@ function bar() {
     <span class="sep"></span>
     <button id="und">↶</button><button id="red">↷</button><button id="fit">Вписать</button>
     <span class="sep"></span>
-    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label>` : ""}<button id="rt">Проложить кабели</button><span id="tot"></span>
+    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label>` : ""}<button id="rt">Проложить кабели</button><button id="bm">Ведомость</button><span id="tot"></span>
     <label>Подложка <input id="uf" type="file" accept="image/*"></label>
     <label>прозр. <input id="uo" type="range" min="0.1" max="1" step="0.05" value="${st.underlayOpacity}" style="width:70px"></label>
     <label><input id="us" type="checkbox" ${st.showUnder ? "checked" : ""}> показать</label>`;
@@ -364,7 +379,7 @@ function bar() {
   on("#uo", (x) => { st.underlayOpacity = Number(x.value); drawUnder(); }); on("#us", (x) => { st.showUnder = x.checked; drawUnder(); });
   $<HTMLButtonElement>("#m3").onclick = toggle3d;
   if (mode3d) { on("#w3", (x) => { st3.opacity = Number(x.value); v3d?.setOpts({ wallsOpacity: st3.opacity }); }); on("#h3", (x) => { st3.heights = x.checked; v3d?.setOpts({ heights: x.checked }); }); on("#c3", (x) => { st3.cables = x.checked; v3d?.setOpts({ cables: x.checked }); }); on("#f3", (x) => { st3.furniture = x.checked; v3d?.setOpts({ furniture: x.checked }); }); }
-  $<HTMLButtonElement>("#rt").onclick = routeAll; showTotals();
+  $<HTMLButtonElement>("#rt").onclick = routeAll; $<HTMLButtonElement>("#bm").onclick = showBill; showTotals();
   $<HTMLButtonElement>("#und").onclick = () => void post("/api/undo"); $<HTMLButtonElement>("#red").onclick = () => void post("/api/redo"); $<HTMLButtonElement>("#fit").onclick = fit;
   $<HTMLInputElement>("#uf").onchange = (e) => {
     const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;

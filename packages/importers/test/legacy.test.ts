@@ -36,3 +36,18 @@ describe("импорт старого project.json", () => {
     for (const r of project.rooms) expect(r.walls.length).toBeGreaterThanOrEqual(3);
   });
 });
+
+import { billOfMaterials, routeCircuit } from "@rpai/core";
+describe("ведомость материалов", () => {
+  it("считает пол, стены и кабель по демо-квартире", () => {
+    const { project } = importLegacy(src);
+    for (const c of project.circuits) project.cables.push(...routeCircuit(project, c.id));
+    const bill = billOfMaterials(project);
+    const get = (s: string) => bill.find((l) => l.item.startsWith(s))!;
+    expect(get("Покрытие пола").qty).toBeGreaterThan(50);
+    expect(get("Плитка пола").qty).toBeGreaterThan(5);
+    expect(get("Плинтус").qty).toBeGreaterThan(30);
+    expect(bill.some((l) => l.item.startsWith("Кабель"))).toBe(true);
+    expect(get("Двери").qty + get("Проходы").qty).toBeGreaterThan(5);
+  });
+});

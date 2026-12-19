@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COLLECTIONS, devicePos, polygonArea, renderPlanSvg, wallLength, type Op, type Project, type Store } from "@rpai/core";
+import { COLLECTIONS, billOfMaterials, billToCsv, cableTotals, routeCircuit, devicePos, polygonArea, renderPlanSvg, wallLength, type Op, type Project, type Store } from "@rpai/core";
 
 export interface ToolDef {
   name: string;
@@ -163,6 +163,25 @@ export const tools: ToolDef[] = [
     name: "render", readOnly: true, description: "2D-план проекта в SVG для вида (view: existing|demolition|rough|electric|finish|furniture). grid=true — сетка 1 м.",
     shape: { view: z.string().default("electric"), grid: z.boolean().default(false) },
     run: (s, a) => ({ svg: renderPlanSvg(s.project, a.view, { grid: a.grid }) }),
+  },
+  {
+    name: "route_circuits", description: "Проложить кабели по цепям (потолок + вертикальные спуски): для указанной цепи или для всех. Старые кабели этих цепей заменяются.",
+    shape: { circuit: z.string().optional() },
+    run: (s, a) => {
+      const ids = a.circuit ? [a.circuit] : s.project.circuits.map((c) => c.id);
+      const ops: Op[] = s.project.cables.filter((k) => ids.includes(k.circuit)).map((k) => ({ op: "remove", collection: "cables", id: k.id }));
+      const tmp = { ...s.project, cables: s.project.cables.filter((k) => !ids.includes(k.circuit)) };
+      let n = 0;
+      for (const id of ids) for (const k of routeCircuit(tmp, id)) { const cid = `k${++n}_${id}`; const c = { ...k, id: cid }; tmp.cables.push(c); ops.push({ op: "add", collection: "cables", element: c as never }); }
+      s.apply(ops, `кабели: ${n}`);
+      return { cables: n, totals: cableTotals(s.project) };
+    },
+  },
+  { name: "cable_totals", readOnly: true, description: "Сколько метров кабеля по маркам (с запасами).", shape: {}, run: (s) => cableTotals(s.project) },
+  {
+    name: "bill_of_materials", readOnly: true, description: "Ведомость объёмов: пол, плинтус, стены (обои/краска), плитка, проёмы, электроточки, кабель. csv=true — вернуть CSV.",
+    shape: { csv: z.boolean().default(false) },
+    run: (s, a) => { const b = billOfMaterials(s.project); return a.csv ? { csv: billToCsv(b) } : { lines: b }; },
   },
   { name: "undo", description: "Отменить последнюю правку.", shape: {}, run: (s) => ({ undone: s.undo() }) },
   { name: "redo", description: "Повторить отменённую правку.", shape: {}, run: (s) => ({ redone: s.redo() }) },
