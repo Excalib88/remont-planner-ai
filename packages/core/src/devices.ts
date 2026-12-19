@@ -81,7 +81,7 @@ export function inferKind(name: string, z = 0, h = 0): string {
   if (/раковин/.test(n)) return "sink";
   if (/душев/.test(n)) return "shower";
   if (/верхни|антресол|навесн/.test(n)) return "wall_cabinet";
-  if (/варочн/.test(n)) return "kitchen_hob";
+  if (/варочн|плита|плиту/.test(n)) return "kitchen_hob";
   if (/рабоч|ящик|б-\d|кухн|модуль/.test(n)) return z >= 1200 ? "wall_cabinet" : "kitchen_base";
   if (/стеллаж|полк|книжн/.test(n)) return "bookshelf";
   if (/шкаф|гардероб|пенал/.test(n)) return "wardrobe";

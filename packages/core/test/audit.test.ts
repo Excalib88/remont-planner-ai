@@ -80,3 +80,43 @@ describe("аудит демо-квартиры (регрессия по прав
     for (const r of KB) { expect(r.source.length).toBeGreaterThan(3); expect(r.fix.length).toBeGreaterThan(3); }
   });
 });
+
+describe("правила: свет, проходы, техника кухни", () => {
+  it("LIGHT-01: в демо у каждой комнаты со светом есть выключатель; без выключателей правило срабатывает", () => {
+    expect(ids(audit(load()).findings, "LIGHT-01")).toEqual([]);
+    const p = load(); p.devices = p.devices.filter((d) => d.type !== "switch" && d.type !== "passthrough");
+    const f = ids(audit(p).findings, "LIGHT-01");
+    expect(f.length).toBeGreaterThan(5); expect(f.every((x) => x.severity === "error")).toBe(true);
+  });
+
+  it("LIGHT-01: каждая комната со светильником имеет хотя бы один выключатель (прямая проверка по данным)", () => {
+    const p = load();
+    for (const r of p.rooms) {
+      const lights = p.devices.filter((d) => d.type.startsWith("light") && (d.host as { room?: string }).room === r.id && !/на корпусе/i.test(d.label ?? ""));
+      if (!lights.length) continue;
+      const sw = p.devices.some((d) => ["switch", "passthrough"].includes(d.type) && ((d.host as { room?: string }).room === r.id || r.walls.includes((d.host as { wall?: string }).wall ?? "")));
+      expect(sw, r.name).toBe(true);
+    }
+  });
+
+  it("PASS-05: в демо нет щелей уже 600 мм; поставленный в 400 мм от стены шкаф ловится, а вплотную — нет", () => {
+    expect(ids(audit(load()).findings, "PASS-05").filter((x) => x.severity !== "info")).toEqual([]);
+    const p = load(); const w = item(p, "i1"); // шкаф в спальне Амали у южной стены
+    w.pos = { x: w.pos.x, y: w.pos.y - 400 };
+    expect(ids(audit(p).findings, "PASS-05").some((x) => x.ref === "i1")).toBe(true);
+  });
+
+  it("KIT-06: на кухне есть холодильник, плита, духовка, микроволновка, посудомойка, мойка", () => {
+    const p = load(), kinds = layout(p, p.items).polys.filter((q) => /кухн/i.test(p.rooms.find((r) => r.id === "kg")!.name) && q.item.pos.x < 4230 && q.item.pos.y < 4190).map((q) => q.kind);
+    for (const k of ["fridge", "kitchen_hob", "oven", "microwave", "dishwasher", "kitchen_sink"]) expect(kinds, k).toContain(k);
+    expect(ids(audit(p).findings, "KIT-06")).toEqual([]);
+  });
+
+  it("KIT-06: без каждого из приборов правило называет именно его", () => {
+    for (const [id, word] of [["i23", "холодильник"], ["i19", "плита"], ["i28", "духовка"], ["i29", "микроволновка"], ["i22", "посудомоечная"], ["i21", "мойка"]] as const) {
+      const p = load(); p.items = p.items.filter((i) => i.id !== id);
+      const f = ids(audit(p).findings, "KIT-06");
+      expect(f.length, id).toBe(1); expect(f[0]!.message, id).toContain(word);
+    }
+  });
+});
