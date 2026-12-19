@@ -200,7 +200,7 @@ export function mount3d(host: HTMLElement): View3D {
       const bed = kind === "bed", swap = bed && it.w > it.d;
       const mdl = kind.startsWith("glb:") ? glbModel(kind.slice(4), it.w * M, it.d * M, it.h * M) : buildModel(kind, (swap ? it.d : it.w) * M, (swap ? it.w : it.d) * M, it.h * M, col);
       let th = ((it.rot ?? 0) + (swap ? 90 : 0)) * Math.PI / 180;
-      const n = nearestWallDir(it.pos.x, it.pos.y); let bk = 0, bd = -2;
+      let n = nearestWallDir(it.pos.x, it.pos.y); if (it.faceTo) { const l = Math.hypot(it.faceTo.x - it.pos.x, it.faceTo.y - it.pos.y) || 1; n = { x: (it.faceTo.x - it.pos.x) / l, y: (it.faceTo.y - it.pos.y) / l }; } let bk = 0, bd = -2;
       for (let k = 0; k < 4; k++) { const a2 = th + (k * Math.PI) / 2, dp = -Math.sin(a2) * n.x + Math.cos(a2) * n.y; if (dp > bd + 1e-6) { bd = dp; bk = k; } }
       th += (bk * Math.PI) / 2;
       const ilib = it.texture?.startsWith("lib:") ? libParams(it.texture.slice(4)) : null, tx = ilib ? null : tex(it.texture);

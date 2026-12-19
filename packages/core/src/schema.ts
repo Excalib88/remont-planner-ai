@@ -83,6 +83,8 @@ export const Item = z.object({
   d: z.number().positive(),
   h: z.number().positive(),
   rot: z.number().default(0),
+  /** Точка, на которую смотрит «лицо» предмета (диван — на ТВ); иначе лицо смотрит от ближайшей стены. */
+  faceTo: Pt.optional(),
   color: z.string().optional(),
   kind: z.string().optional(),
   texture: z.string().optional(),
