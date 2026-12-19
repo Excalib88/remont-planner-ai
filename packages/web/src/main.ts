@@ -1,6 +1,6 @@
 import { mount3d, type View3D } from "./view3d.js";
 import {
-  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, WALL_TYPES, inferKind, CEILING_TYPES, lightingDevices, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
+  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, WALL_TYPES, inferKind, BUILTIN_PRESETS, type Preset, CEILING_TYPES, lightingDevices, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
   rectCorners, snapPoint, DEVICE_INFO, frameText, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
 } from "@rpai/core";
 
@@ -18,12 +18,10 @@ const TOOLS: { id: Tool; name: string; key: string; hint: string }[] = [
   { id: "fixture", name: "Сантехника/батарея", key: "H", hint: "Выберите прибор в списке и кликните по стене. Стояк (riser) ставится кликом в любом месте. Затем «Проложить трубы»" },
   { id: "calib", name: "Масштаб подложки", key: "K", hint: "Две точки на подложке с известным расстоянием, затем введите его в мм" },
 ];
-const ITEMS: Record<string, [number, number, number, string]> = {
-  "Кровать 1600×2000": [1600, 2000, 500, "#c9b79c"], "Диван 2200×900": [2200, 900, 850, "#7b8da6"], "Стол 1400×800": [1400, 800, 750, "#a0785a"],
-  "Шкаф 1800×600": [1800, 600, 2500, "#d8c7a6"], "Ванна 1700×750": [1700, 750, 600, "#fff"], "Унитаз 400×700": [400, 700, 400, "#fff"],
-  "Раковина 600×450": [600, 450, 850, "#fff"], "Стиральная машина 600×600": [600, 600, 850, "#eee"], "Холодильник 700×700": [700, 700, 1900, "#ddd"],
-  "Батарея 1000×100": [1000, 100, 600, "#f5f5f5"],
-};
+let presets: Preset[] = [...BUILTIN_PRESETS];
+let userPresets: Preset[] = [];
+async function loadPresets() { try { const r = (await (await fetch("/api/presets")).json()) as { builtin: Preset[]; user: Preset[] }; userPresets = r.user; presets = [...r.user, ...r.builtin]; } catch { /* офлайн */ } bar(); }
+const presetById = (id: string) => presets.find((x) => x.id === id) ?? presets[0]!;
 const STAGES = ["existing", "demolition", "rough", "finish", "furniture"];
 const VIEWS = ["existing", "demolition", "rough", "electric", "water", "heating", "finish", "furniture"];
 
@@ -36,7 +34,7 @@ let v3d: View3D | null = null;
 (window as unknown as { __goto: (...a: number[]) => void }).__goto = (...a) => (v3d?.goto as (...x: number[]) => void)(...a);
 const st3 = { opacity: 1, heights: true, cables: true, furniture: true, pipes: true, ceilings: false, lights: false };
 let view = "finish";
-const st = { grid: true, snap: true, thickness: 100, stage: "rough", openW: 900, winW: 1500, item: Object.keys(ITEMS)[0]!, fixture: "toilet", underlayOpacity: 0.5, showUnder: true };
+const st = { grid: true, snap: true, thickness: 100, stage: "rough", openW: 900, winW: 1500, item: "bed160", fixture: "toilet", underlayOpacity: 0.5, showUnder: true };
 let cam = { tx: 60, ty: 60, s: 0.08 };
 let sel: { c: string; id: string } | null = null;
 let chain: Pt[] = [];           // точки строящейся ломаной / углы контура
@@ -252,8 +250,8 @@ svg.addEventListener("pointerdown", (e) => {
     return;
   }
   if (tool === "item") {
-    const [w, d, h, color] = ITEMS[st.item]!, p = previewPoint0();
-    void send([{ op: "add", collection: "items", element: { id: nid("i", project.items), name: st.item.split(" ")[0], pos: p, w, d, h, color, stage: "furniture" } as never }], `предмет ${st.item}`);
+    const pr = presetById(st.item), p = previewPoint0();
+    void send([{ op: "add", collection: "items", element: { id: nid("i", project.items), name: pr.name, pos: p, w: pr.w, d: pr.d, h: pr.h, z: pr.z, color: pr.color, ...(pr.kind ? { kind: pr.kind } : {}), stage: "furniture" } as never }], `предмет ${pr.name}`);
     return;
   }
   if (tool === "calib") {
@@ -390,7 +388,7 @@ function bar() {
     <label>Дверь <input id="dw" type="number" value="${st.openW}" step="50" style="width:60px"></label>
     <label>Окно <input id="ww" type="number" value="${st.winW}" step="100" style="width:60px"></label>
     <label>Прибор <select id="fx">${Object.entries(FIXTURES).map(([k, f]) => `<option value="${k}" ${k === st.fixture ? "selected" : ""}>${f.name}</option>`).join("")}</select></label>
-    <label>Предмет <select id="it">${Object.keys(ITEMS).map((s) => `<option ${s === st.item ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+    <label>Предмет <select id="it">${[...new Set(presets.map((x) => x.category))].map((c) => `<optgroup label="${c}">${presets.filter((x) => x.category === c).map((x) => `<option value="${x.id}" ${x.id === st.item ? "selected" : ""}>${x.name}</option>`).join("")}</optgroup>`).join("")}</select></label><button id="pr" title="Библиотека пресетов мебели: добавить свои">Пресеты</button><button id="pj" title="Проекты: создать, открыть, сохранить как, импорт/экспорт">Проекты</button>
     <span class="sep"></span>
     <label>Вид <select id="vw">${VIEWS.map((s) => `<option ${s === view ? "selected" : ""}>${s}</option>`).join("")}</select></label>
     <label><input id="gr" type="checkbox" ${st.grid ? "checked" : ""}> сетка</label>
@@ -412,6 +410,42 @@ function bar() {
   if (mode3d) { on("#w3", (x) => { st3.opacity = Number(x.value); v3d?.setOpts({ wallsOpacity: st3.opacity }); }); on("#h3", (x) => { st3.heights = x.checked; v3d?.setOpts({ heights: x.checked }); }); on("#c3", (x) => { st3.cables = x.checked; v3d?.setOpts({ cables: x.checked }); }); on("#f3", (x) => { st3.furniture = x.checked; v3d?.setOpts({ furniture: x.checked }); }); on("#p3", (x) => { st3.pipes = x.checked; v3d?.setOpts({ pipes: x.checked }); }); on("#cl3", (x) => { st3.ceilings = x.checked; v3d?.setOpts({ ceilings: x.checked }); }); on("#li3", (x) => { st3.lights = x.checked; v3d?.setOpts({ lights: x.checked }); }); }
   $<HTMLButtonElement>("#rt").onclick = routeAll; $<HTMLButtonElement>("#rp").onclick = routePipesUi;
 $<HTMLButtonElement>("#lt").onclick = () => { if (!project) return; const d = lightingDevices(project); if (!d.length) { flash("Светильники уже есть во всех комнатах"); return; } void send(d.map((e) => ({ op: "add", collection: "devices", element: e as never }) as Op), `свет: ${d.length}`); };
+const modal = (html: string) => { const w = document.createElement("div"); w.style.cssText = "position:fixed;inset:30px;background:#fff;border:2px solid #333;z-index:99;overflow:auto;padding:12px;font:13px Arial;color:#111"; w.innerHTML = `<button style="float:right" data-close>Закрыть</button>` + html; document.body.appendChild(w); w.querySelector<HTMLButtonElement>("[data-close]")!.onclick = () => w.remove(); return w; };
+const jpost = async (u: string, b: unknown) => { const r = await fetch(u, { method: "POST", body: JSON.stringify(b) }); const j = await r.json(); if (!j.ok) throw new Error(j.error); return j; };
+$<HTMLButtonElement>("#pj").onclick = async () => {
+  const w = modal("<div id=pjb></div>");
+  const draw = async () => {
+    const d = (await (await fetch("/api/projects")).json()) as { current: string; title: string; projects: { name: string; title: string; mtime: number; walls: number; rooms: number; current: boolean }[] };
+    w.querySelector("#pjb")!.innerHTML = `<h3>Проекты</h3><p>Текущий: <b>${d.current}</b> · название: <input id="pt" value="${d.title}" style="width:240px"> <button id="ptb">Переименовать</button> — сохраняется автоматически после каждой правки.</p>
+      <table style="border-collapse:collapse;width:100%"><tr><th>Файл</th><th>Название</th><th>Стен</th><th>Комнат</th><th>Изменён</th><th></th></tr>${d.projects.map((p) => `<tr style="${p.current ? "background:#ffe8a3" : ""}"><td>${p.name}</td><td>${p.title}</td><td>${p.walls}</td><td>${p.rooms}</td><td>${new Date(p.mtime).toLocaleString("ru")}</td><td>${p.current ? "открыт" : `<button data-o="${p.name}">Открыть</button> <button data-d="${p.name}">Удалить</button>`}</td></tr>`).join("")}</table>
+      <h4>Новый проект</h4><input id="pn1" placeholder="Название" style="width:220px"> <select id="pn2"><option value="empty">Пустой</option><option value="demo">Демо-квартира</option><option value="copy">Копия текущего</option></select> <button id="pn3">Создать и открыть</button>
+      <h4>Файл</h4><button id="pe">Скачать JSON</button> · Импорт: <input type="file" id="pi" accept=".json"> <span id="pm" style="color:#c00"></span>`;
+    const err = (e: unknown) => ((w.querySelector("#pm") as HTMLElement).textContent = (e as Error).message);
+    w.querySelectorAll<HTMLButtonElement>("[data-o]").forEach((b) => (b.onclick = async () => { try { await jpost("/api/projects/open", { name: b.dataset.o }); await draw(); fit(); } catch (e) { err(e); } }));
+    w.querySelectorAll<HTMLButtonElement>("[data-d]").forEach((b) => (b.onclick = async () => { if (!confirm(`Удалить проект «${b.dataset.d}»? Останется копия .bak рядом с файлом.`)) return; try { await jpost("/api/projects/delete", { name: b.dataset.d }); await draw(); } catch (e) { err(e); } }));
+    (w.querySelector("#ptb") as HTMLButtonElement).onclick = async () => { await jpost("/api/projects/rename", { title: (w.querySelector("#pt") as HTMLInputElement).value }); await draw(); };
+    (w.querySelector("#pn3") as HTMLButtonElement).onclick = async () => { try { await jpost("/api/projects/new", { name: (w.querySelector("#pn1") as HTMLInputElement).value, template: (w.querySelector("#pn2") as HTMLSelectElement).value }); await draw(); fit(); } catch (e) { err(e); } };
+    (w.querySelector("#pe") as HTMLButtonElement).onclick = () => window.open("/api/projects/export", "_blank");
+    (w.querySelector("#pi") as HTMLInputElement).onchange = async (ev) => { const f = (ev.target as HTMLInputElement).files?.[0]; if (!f) return; try { await jpost("/api/projects/import", { json: await f.text(), name: f.name.replace(/\.rpai\.json$|\.json$/g, "") }); await draw(); fit(); } catch (e) { err(e); } };
+  };
+  await draw();
+};
+$<HTMLButtonElement>("#pr").onclick = () => {
+  const w = modal("<div id=prb></div>");
+  const KS = Object.keys(KINDS);
+  const draw = () => {
+    const cats = [...new Set(presets.map((x) => x.category))];
+    w.querySelector("#prb")!.innerHTML = `<h3>Пресеты мебели</h3><p>Выбранный в списке «Предмет» пресет ставится кликом по плану. Свои пресеты сохраняются в библиотеку и доступны во всех проектах.</p>
+      <h4>Новый пресет</h4><div id="pf">Название <input data-p="name" style="width:200px"> Группа <input data-p="category" value="Своё" style="width:100px"> Вид 3D <select data-p="kind">${KS.map((k) => `<option value="${k}">${KINDS[k]}</option>`).join("")}</select><br>Ш <input data-p="w" value="800" style="width:60px"> Г <input data-p="d" value="600" style="width:60px"> В <input data-p="h" value="750" style="width:60px"> Низ над полом <input data-p="z" value="0" style="width:60px"> Цвет <input type="color" data-p="color" value="#b58a5b"> <button id="pa">Сохранить пресет</button> <button id="pfs" title="Взять размеры, вид и цвет выбранного на плане предмета">Из выбранного на плане предмета</button> <span id="pe2" style="color:#c00"></span></div>
+      ${cats.map((c) => `<h4>${c}</h4><div style="display:flex;flex-wrap:wrap;gap:6px">${presets.filter((x) => x.category === c).map((x) => `<div style="border:1px solid #999;padding:4px 8px;min-width:170px"><span style="display:inline-block;width:12px;height:12px;background:${x.color};border:1px solid #333"></span> <b>${x.name}</b><div style="color:#555">${x.w}×${x.d}×${x.h}${x.z ? `, z${x.z}` : ""} · ${KINDS[x.kind ?? ""] ?? x.kind ?? "ящик"}</div><button data-use="${x.id}">Выбрать</button>${userPresets.some((u) => u.id === x.id) ? ` <button data-del="${x.id}">Удалить</button>` : ""}</div>`).join("")}</div>`).join("")}`;
+    const val = (k: string) => (w.querySelector(`[data-p="${k}"]`) as HTMLInputElement).value;
+    (w.querySelector("#pa") as HTMLButtonElement).onclick = async () => { try { await jpost("/api/presets", { name: val("name"), category: val("category") || "Своё", kind: val("kind"), w: +val("w"), d: +val("d"), h: +val("h"), z: +val("z"), color: val("color") }); await loadPresets(); draw(); } catch (e) { (w.querySelector("#pe2") as HTMLElement).textContent = (e as Error).message; } };
+    (w.querySelector("#pfs") as HTMLButtonElement).onclick = () => { const it = sel?.c === "items" ? el("items", sel.id) : null; if (!it) { (w.querySelector("#pe2") as HTMLElement).textContent = "Сначала выберите предмет на плане (инструмент «Выбор»)"; return; } const set = (k: string, v: string | number) => ((w.querySelector(`[data-p="${k}"]`) as HTMLInputElement).value = String(v)); set("name", it.name); set("w", it.w); set("d", it.d); set("h", it.h); set("z", it.z ?? 0); set("color", it.color ?? "#cccccc"); set("kind", it.kind ?? inferKind(it.name, it.z, it.h)); };
+    w.querySelectorAll<HTMLButtonElement>("[data-use]").forEach((b) => (b.onclick = () => { st.item = b.dataset.use!; tool = "item"; bar(); updateHint(); w.remove(); }));
+    w.querySelectorAll<HTMLButtonElement>("[data-del]").forEach((b) => (b.onclick = async () => { await fetch("/api/presets/" + encodeURIComponent(b.dataset.del!), { method: "DELETE" }); await loadPresets(); draw(); }));
+  };
+  draw();
+};
 $<HTMLButtonElement>("#nm").onclick = async () => {
   const f = (await (await fetch("/api/norms")).json()) as { severity: string; rule: string; message: string }[];
   const w = document.createElement("div"); w.style.cssText = "position:fixed;inset:40px;background:#fff;border:2px solid #333;z-index:99;padding:12px;overflow:auto;font:13px Arial;color:#111";
@@ -511,6 +545,6 @@ function materialBlock(c: string, e: any): string {
   return "";
 }
 
-bar(); updateHint(); applyCam();
+bar(); updateHint(); applyCam(); void loadPresets();
 fetch("/api/project").then((r) => r.json()).then((p) => { project = p; p.walls.forEach((w: { id: string }) => used.add(w.id)); drawPlan(); fit(); panel(); connect(); });
 window.addEventListener("resize", () => { applyCam(); v3d?.resize(); });

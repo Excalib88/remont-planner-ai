@@ -7,16 +7,17 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { WebSocketServer } from "ws";
 import { renderPlanSvg, type Op, type Store } from "@rpai/core";
 import { createMcpServer } from "./mcp.js";
+import type { ProjectManager } from "./projects.js";
 
 const body = (req: IncomingMessage) => new Promise<string>((res) => { let s = ""; req.on("data", (c) => (s += c)); req.on("end", () => res(s)); });
 
 /** HTTP: /mcp (MCP), /api/project, /api/plan.svg?view=, WebSocket /ws (рассылка проекта при каждой правке). */
-export function createApp(store: Store): Server {
+export function createApp(store: Store, manager?: ProjectManager): Server {
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
       if (url.pathname === "/mcp") {
-        const mcp = createMcpServer(store);
+        const mcp = createMcpServer(store, manager);
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
         res.on("close", () => { void transport.close(); void mcp.close(); });
         await mcp.connect(transport);
@@ -41,6 +42,32 @@ export function createApp(store: Store): Server {
       if (url.pathname === "/api/water-scheme.svg") { res.setHeader("content-type", "image/svg+xml"); res.end(waterSchemeSvg(store.project)); return; }
       if (url.pathname === "/api/panel.svg") { res.setHeader("content-type", "image/svg+xml"); res.end(panelSvg(panelCalc(store.project))); return; }
       if (url.pathname === "/api/cables.csv") { res.setHeader("content-type", "text/csv; charset=utf-8"); res.end("\ufeff" + cableJournalCsv(store.project, panelCalc(store.project))); return; }
+      if (manager && url.pathname.startsWith("/api/projects")) {
+        res.setHeader("content-type", "application/json");
+        try {
+          const sub = url.pathname.slice("/api/projects".length).replace(/^\//, "");
+          const b = req.method === "POST" ? JSON.parse((await body(req)) || "{}") : {};
+          if (!sub) { res.end(JSON.stringify({ current: manager.name, title: store.project.name, projects: manager.list().map(({ file: _f, ...x }) => x) })); return; }
+          if (sub === "new") manager.create(b.name, b.template ?? "empty");
+          else if (sub === "open") manager.open(b.name);
+          else if (sub === "saveas") manager.saveAs(b.name);
+          else if (sub === "delete") manager.remove(b.name);
+          else if (sub === "rename") manager.setTitle(String(b.title ?? ""));
+          else if (sub === "import") manager.importJson(typeof b.json === "string" ? b.json : JSON.stringify(b.json), b.name ?? "");
+          else if (sub === "export") { res.setHeader("content-type", "application/json"); res.setHeader("content-disposition", `attachment; filename="${encodeURIComponent(manager.name)}.rpai.json"`); res.end(JSON.stringify(store.project, null, 1)); return; }
+          else { res.statusCode = 404; res.end("{}"); return; }
+          res.end(JSON.stringify({ ok: true, current: manager.name }));
+        } catch (e) { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: (e as Error).message })); }
+        return;
+      }
+      if (manager && url.pathname.startsWith("/api/presets")) {
+        res.setHeader("content-type", "application/json");
+        try {
+          if (req.method === "GET") { res.end(JSON.stringify(manager.presets())); return; }
+          if (req.method === "POST") { res.end(JSON.stringify({ ok: true, preset: manager.savePreset(JSON.parse(await body(req))) })); return; }
+          if (req.method === "DELETE") { manager.deletePreset(decodeURIComponent(url.pathname.split("/").pop()!)); res.end(JSON.stringify({ ok: true })); return; }
+        } catch (e) { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: (e as Error).message })); return; }
+      }
       if (url.pathname === "/api/ops" && req.method === "POST") {
         const { ops, label } = JSON.parse(await body(req)) as { ops: Op[]; label?: string };
         try { store.apply(ops, label ?? "правка в окне"); res.end(JSON.stringify({ ok: true })); }

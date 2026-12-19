@@ -45,6 +45,11 @@ export class Store {
     return true;
   }
 
+  /** Подменяет проект целиком (открыт другой файл): история правок сбрасывается. */
+  replace(project: Project, label = "открыт проект"): void { this.project = project; this.past = []; this.future = []; this.emit(label); }
+  /** Меняет название проекта без записи в историю undo. */
+  rename(name: string): void { this.project = { ...this.project, name }; this.emit("название проекта"); }
+
   history(): string[] { return this.past.map((e) => e.label); }
   subscribe(fn: (p: Project, label: string) => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   private emit(label: string) { for (const l of this.listeners) l(this.project, label); }

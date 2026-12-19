@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ProjectManager } from "./projects.js";
 import { COLLECTIONS, billOfMaterials, billToCsv, cableTotals, routeCircuit, routePipes, pipeTotals, checkProject, panelCalc, panelSvg, panelFrontSvg, planLighting, lightingDevices, panelLayout, tileLayout, tileLayoutSvg, drawingPackageHtml, toDxf, cableJournalCsv, devicePos, polygonArea, renderPlanSvg, wallLength, type Op, type Project, type Store } from "@rpai/core";
 
 export interface ToolDef {
@@ -6,9 +7,10 @@ export interface ToolDef {
   description: string;
   shape: z.ZodRawShape;
   readOnly?: boolean;
-  run: (store: Store, args: any) => unknown;
+  run: (store: Store, args: any, manager?: ProjectManager) => unknown;
 }
 
+const need = (m?: ProjectManager) => { if (!m) throw new Error("Менеджер проектов недоступен в этом режиме"); return m; };
 const Pt = z.object({ x: z.number(), y: z.number() });
 const Coll = z.enum(COLLECTIONS);
 const PREFIX: Record<string, string> = { walls: "w", openings: "o", rooms: "r", items: "i", devices: "d", circuits: "c", cables: "k", pipes: "p", textures: "t", views: "v" };
@@ -199,6 +201,14 @@ export const tools: ToolDef[] = [
   { name: "drawing_package", readOnly: true, description: "Печатный комплект чертежей для специалиста (HTML-листы с планами, ведомостями, схемой щита, раскладкой плитки). role: electrician | plumber | tiler | doors | all.", shape: { role: z.enum(["electrician", "plumber", "tiler", "doors", "all"]) }, run: (s, a) => ({ html: drawingPackageHtml(s.project, a.role) }) },
   { name: "export_dxf", readOnly: true, description: "Экспорт плана в DXF (слои WALLS, DOORS, WINDOWS, ELECTRIC, PLUMBING, HEATING, CABLES, PIPE_*).", shape: {}, run: (s) => ({ dxf: toDxf(s.project) }) },
   { name: "plan_lighting", description: "Расчёт освещения по комнатам (лк по нормам, число светильников, точки сетки). apply=true — расставить потолочные светильники там, где их нет (цепь circuit).", shape: { apply: z.boolean().default(false), circuit: z.string().default("Л1"), lumens: z.number().default(500) }, run: (s, a) => { const rooms = s.project.rooms.filter((r) => r.outline).map((r) => { const { points, ...x } = planLighting(s.project, r.id, a.lumens); return { ...x, points: points.length }; }); if (a.apply) { const d = lightingDevices(s.project, a.circuit, 2700, a.lumens); s.apply(d.map((e) => ({ op: "add" as const, collection: "devices" as const, element: e as never })), `свет: ${d.length}`); return { placed: d.length, rooms }; } return { rooms }; } },
+  { name: "list_projects", readOnly: true, description: "Список проектов в папке проектов (текущий помечен).", shape: {}, run: (_s, _a, m) => ({ projects: need(m).list().map(({ file: _f, ...x }) => x) }) },
+  { name: "new_project", description: "Создать и открыть новый проект. template: empty | demo (демо-квартира) | copy (копия текущего). Текущий перед этим сохраняется.", shape: { name: z.string(), template: z.enum(["empty", "demo", "copy"]).default("empty") }, run: (_s, a, m) => ({ opened: need(m).create(a.name, a.template) }) },
+  { name: "open_project", description: "Открыть проект по имени из list_projects (текущий сохраняется автоматически).", shape: { name: z.string() }, run: (_s, a, m) => { need(m).open(a.name); return { opened: a.name }; } },
+  { name: "save_project_as", description: "Сохранить текущий проект под новым именем и продолжить работу в копии. Обычное сохранение — автоматическое после каждой правки.", shape: { name: z.string() }, run: (_s, a, m) => ({ saved: need(m).saveAs(a.name) }) },
+  { name: "list_presets", readOnly: true, description: "Пресеты мебели: встроенные и свои (категория, размеры, вид 3D-модели).", shape: {}, run: (_s, _a, m) => need(m).presets() },
+  { name: "add_preset", description: "Добавить (или обновить по id) свой пресет мебели в библиотеку: name, category, kind (bed, sofa, table, desk, wardrobe, kitchen_base, wall_cabinet, fridge, tv, …), размеры w,d,h мм, z — низ над полом, color.", shape: { id: z.string().optional(), name: z.string(), category: z.string().default("Своё"), kind: z.string().optional(), w: z.number().positive(), d: z.number().positive(), h: z.number().positive(), z: z.number().default(0), color: z.string().default("#cccccc") }, run: (_s, a, m) => ({ preset: need(m).savePreset(a) }) },
+  { name: "delete_preset", description: "Удалить свой пресет по id.", shape: { id: z.string() }, run: (_s, a, m) => { need(m).deletePreset(a.id); return { deleted: a.id }; } },
+  { name: "place_preset", description: "Поставить предмет по пресету (id или имя) в точку (x,y), rot — поворот в градусах.", shape: { preset: z.string(), x: z.number(), y: z.number(), rot: z.number().default(0) }, run: (s, a, m) => { const all = need(m).presets(); const pr = [...all.user, ...all.builtin].find((x) => x.id === a.preset || x.name === a.preset); if (!pr) throw new Error(`Пресет «${a.preset}» не найден (см. list_presets)`); const id = nextId(s.project, "items"); s.apply([add("items", { id, name: pr.name, pos: { x: a.x, y: a.y }, w: pr.w, d: pr.d, h: pr.h, z: pr.z, rot: a.rot, color: pr.color, ...(pr.kind ? { kind: pr.kind } : {}), stage: "furniture" })], `предмет ${pr.name}`); return { id }; } },
   { name: "undo", description: "Отменить последнюю правку.", shape: {}, run: (s) => ({ undone: s.undo() }) },
   { name: "redo", description: "Повторить отменённую правку.", shape: {}, run: (s) => ({ redone: s.redo() }) },
   { name: "history", readOnly: true, description: "Журнал правок.", shape: {}, run: (s) => ({ history: s.history() }) },
