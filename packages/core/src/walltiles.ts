@@ -42,7 +42,7 @@ export function wallTileLayouts(p: Project, roomId: string, o: Partial<WallTileO
     const a = poly[i]!, b = poly[(i + 1) % poly.length]!, L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 300) continue;
     const dx = (b.x - a.x) / L, dy = (b.y - a.y) / L;
     // смотрим на стену изнутри: вправо = (-fy, fx), где f — направление взгляда (к стене)
-    const nx = area ? dy : -dy, ny = area ? -dx : dx, fx = -nx, fy = -ny, rx = -fy, ry = fx, flipped = dx * rx + dy * ry < 0;
+    const inx = area ? -dy : dy, iny = area ? dx : -dx, fx = -inx, fy = -iny, rx = -fy, ry = fx, flipped = dx * rx + dy * ry < 0; // inx/iny — внутрь комнаты
     const U = (t: number) => (flipped ? L - t : t);
     const openings: WallOpening[] = [], marks: WallMark[] = [];
     const proj = (w: { a: Pt; b: Pt }, off: number) => { const wl = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y), wx = (w.b.x - w.a.x) / wl, wy = (w.b.y - w.a.y) / wl; return { t: (w.a.x + wx * off - a.x) * dx + (w.a.y + wy * off - a.y) * dy, s: wx * dx + wy * dy, px: w.a.x + wx * off, py: w.a.y + wy * off }; };
@@ -164,6 +164,6 @@ export function wallTileAnchor(p: Project, roomId: string, edge: number): { w: n
   const r = p.rooms.find((x) => x.id === roomId); if (!r?.outline) return null;
   const rt = parseTile(r.wallTile, "300x600x2"), start = r.wallTileStart === "corner" ? "corner" : "center", vstart = r.wallTileV === "top" ? "top" : "floor", bond = Number(r.wallTileBond) || 0;
   const poly = r.outline, area = polygonArea(poly) > 0, a = poly[edge]!, b = poly[(edge + 1) % poly.length]!, L = Math.hypot(b.x - a.x, b.y - a.y), dx = (b.x - a.x) / L, dy = (b.y - a.y) / L;
-  const nx = area ? dy : -dy, ny = area ? -dx : dx, fx = -nx, fy = -ny, flipped = dx * -fy + dy * fx < 0, x0 = start === "center" ? L / 2 - rt.w / 2 : 0;
+  const inx = area ? -dy : dy, iny = area ? dx : -dx, fx = -inx, fy = -iny, flipped = dx * -fy + dy * fx < 0, x0 = start === "center" ? L / 2 - rt.w / 2 : 0;
   return { ...rt, tLeft: flipped ? L - x0 - rt.w : x0, vstart, bond, flipped, H: roomWallHeight(p, r) };
 }

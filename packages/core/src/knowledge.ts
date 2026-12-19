@@ -1,0 +1,175 @@
+import type { Project, Item, Pt, Room } from "./schema.js";
+import { inferKind } from "./devices.js";
+import { polygonArea } from "./geometry.js";
+import { checkProject } from "./norms.js";
+
+/** База знаний для аудита («прожарки») планировки. Правило = требование + источник + как исправить; у части правил есть автоматическая проверка геометрии, остальные идут ручным чек-листом.
+ *  ВАЖНО: ссылки на своды правил даны на документ целиком; пункты и числа сверяйте с действующей редакцией — они не заменяют проект и согласование. */
+export type Topic = "Проходы и габариты" | "Санузел" | "Кухня" | "Спальня и гостиная" | "Двери и окна" | "Электрика" | "Перепланировка и безопасность" | "Вентиляция и инженерия";
+export type Sev = "error" | "warn" | "info";
+export interface KbRule {
+  id: string; topic: Topic; title: string; severity: Sev;
+  /** Требование простыми словами. */ requirement: string;
+  /** Почему это важно. */ why: string;
+  /** Что делать. */ fix: string;
+  /** Источник: документ (пункт уточнять в актуальной редакции). */ source: string;
+  /** Тип: норма (обязательно), практика (рекомендация), эргономика. */ kind: "норма" | "практика" | "эргономика";
+  /** Есть ли автоматическая проверка. */ auto: boolean;
+}
+export interface AuditFinding { room?: string; ruleId: string; topic: Topic; severity: Sev; title: string; message: string; ref?: string; fix: string; source: string }
+export interface Audit { findings: AuditFinding[]; manual: KbRule[]; rules: KbRule[]; counts: Record<Sev, number>; passed: string[] }
+
+const R = (id: string, topic: Topic, kind: KbRule["kind"], severity: Sev, title: string, requirement: string, why: string, fix: string, source: string, auto: boolean): KbRule => ({ id, topic, kind, severity, title, requirement, why, fix, source, auto });
+export const KB: KbRule[] = [
+  R("PASS-01", "Проходы и габариты", "эргономика", "warn", "Основной проход", "Свободный проход между мебелью и стенами не менее 700–900 мм, у главных маршрутов — ближе к 900–1000.", "Меньше — приходится протискиваться, нельзя пронести крупные вещи.", "Сдвиньте мебель или уберите предмет, освободите проход.", "Эргономика жилища; СП 54.13330 (общие требования к жилым помещениям)", true),
+  R("PASS-02", "Двери и окна", "эргономика", "error", "Дверь не должна упираться в мебель", "В зоне открывания двери (радиус = ширина полотна) нет мебели.", "Дверь не откроется полностью или бьёт по предметам.", "Переставьте предмет, смените сторону петель или тип двери (раздвижная).", "Эргономика; монтаж дверей", true),
+  R("PASS-03", "Проходы и габариты", "практика", "info", "Шкаф: зона открывания", "Перед распашным шкафом свободно 800–900 мм (раздвижным — 600–700).", "Иначе не открыть дверцы и ящики.", "Перенесите шкаф или замените двери на раздвижные.", "Эргономика", true),
+  R("DOOR-01", "Двери и окна", "норма", "warn", "Ширина дверей", "Межкомнатные двери не уже 700–800 мм, санузел — не менее 600–700 мм, входная — 900 мм (проём в свету).", "Узкие двери неудобны и мешают заносить мебель, коляски, инвалидные кресла.", "Увеличьте проём или выберите полотно шире.", "СП 54.13330; СП 59.13330 (доступность)", true),
+  R("WIN-01", "Двери и окна", "норма", "warn", "Естественный свет в жилых комнатах и кухне", "У жилых комнат и кухни есть окно.", "Требование к естественному освещению и инсоляции жилых помещений.", "Добавьте окно или переименуйте помещение (кладовая, гардероб).", "СП 52.13330; СанПиН 1.2.3685-21; СП 54.13330", true),
+  R("ROOM-01", "Спальня и гостиная", "норма", "warn", "Минимальные площади", "Жилая комната ≥ 8 м² (спальня на двоих комфортнее ≥ 10–12), общая комната ≥ 12 м², кухня ≥ 8 м² (кухня-ниша ≥ 5 м²).", "Меньшая площадь не вмещает мебель и проходы.", "Объедините или перераспределите помещения.", "СП 54.13330", true),
+  R("ROOM-02", "Спальня и гостиная", "норма", "warn", "Высота потолков", "Высота помещений не менее 2,5 м (в мансардных — 2,2 м).", "Норма высоты жилых помещений.", "Проверьте высоту стены и потолок (натяжной съедает 3–10 см).", "СП 54.13330", true),
+  R("BED-01", "Спальня и гостиная", "эргономика", "warn", "Подход к кровати", "С каждой длинной стороны двуспальной кровати проход 600–700 мм (у односпальной — хотя бы с одной).", "Нельзя заправить кровать, вставать по обе стороны.", "Отодвиньте кровать от стены/мебели или оставьте один подход, если места мало.", "Эргономика", true),
+  R("BED-02", "Спальня и гостиная", "практика", "info", "Розетки у кровати", "По розетке (лучше двойной) по обе стороны кровати на 300–600 мм от пола или на уровне тумбы.", "Зарядки, ночники, прикроватные лампы.", "Добавьте розетки у изголовья.", "Практика проектирования", false),
+  R("SOFA-01", "Спальня и гостиная", "эргономика", "info", "Диван и журнальный стол", "Между диваном и журнальным столом 350–450 мм; между диваном и ТВ 2–3,5 м.", "Ноги, удобство, обзор экрана.", "Подберите расстояние.", "Эргономика", false),
+  R("DESK-01", "Спальня и гостиная", "эргономика", "warn", "Рабочее место", "За столом место под стул: свободно 700–800 мм от края стола; окно сбоку, не в монитор.", "Иначе не отодвинуть стул.", "Сдвиньте стол или поставьте у стены вдоль окна.", "Эргономика; СанПиН 1.2.3685-21 (рабочее место)", true),
+  R("DIN-01", "Кухня", "эргономика", "warn", "Обеденный стол", "Вокруг стола 800–900 мм до стены/мебели (минимум 600 мм при не отодвигаемых стульях).", "Нужно место для стула и прохода за спиной.", "Уменьшите стол, придвиньте к стене, возьмите раздвижной.", "Эргономика", true),
+  R("KIT-01", "Кухня", "эргономика", "warn", "Проход между рядами кухни", "Между линиями шкафов 1000–1200 мм (минимум 900).", "Меньше — нельзя открыть дверцу и пройти, двоим не разойтись.", "Сократите глубину модулей или сдвиньте линию.", "Эргономика; практика проектирования кухонь", true),
+  R("KIT-02", "Кухня", "эргономика", "warn", "Рабочий треугольник", "Мойка, плита и холодильник: стороны треугольника 1200–2700 мм, сумма 3,6–6,6 м (до 8 м в больших кухнях).", "Слишком далеко — лишние шаги, слишком близко — тесно.", "Переставьте мойку, плиту или холодильник.", "Эргономика (правило рабочего треугольника)", true),
+  R("KIT-03", "Кухня", "эргономика", "warn", "Мойка рядом с плитой", "Между мойкой и плитой рабочая поверхность не менее 400 мм (лучше 600).", "Негде резать продукты, брызги и жир на мойку.", "Разведите мойку и плиту, поставьте между ними модуль.", "Практика проектирования кухонь", true),
+  R("KIT-04", "Кухня", "практика", "info", "Высота рабочей зоны", "Столешница 850–900 мм (подбирается по росту), розетки над столешницей — 1050–1150 мм.", "Спина и руки.", "Проверьте высоту модулей и розеток.", "Эргономика", false),
+  R("KIT-05", "Кухня", "норма", "warn", "Вытяжка и вентиляция кухни", "Над плитой вытяжка с отводом в вентканал (не в канал, где уже стоит газовое оборудование, и не в дымоход).", "Запах, влага, безопасность.", "Предусмотрите канал и розетку под вытяжку.", "СП 60.13330 (отопление, вентиляция); СП 402.1325800 (газ)", false),
+  R("WC-01", "Санузел", "эргономика", "warn", "Место перед унитазом", "Свободно перед унитазом ≥ 600 мм (комфортно 800), от оси до стены/прибора ≥ 350–400 мм.", "Иначе тесно сидеть и вставать.", "Сдвиньте унитаз к центру или поверните.", "СП 54.13330; эргономика санузла", true),
+  R("WC-02", "Санузел", "эргономика", "warn", "Место у раковины", "Перед раковиной свободно ≥ 700 мм.", "Умываться, не упираясь в стену/дверь.", "Сдвиньте раковину или дверь.", "Эргономика санузла", true),
+  R("WC-03", "Санузел", "эргономика", "warn", "Подход к ванне и душу", "Перед ванной свободно ≥ 700 мм с длинной стороны; у душа ≥ 600 мм.", "Входить и вытираться.", "Пересмотрите расстановку.", "Эргономика санузла", true),
+  R("WC-04", "Санузел", "норма", "warn", "Гидроизоляция мокрых зон", "Пол санузла и зон у душа/ванны с гидроизоляцией; уклон к трапу в душе 1–2%.", "Протечки к соседям — самая дорогая ошибка.", "Заложите гидроизоляцию в смету и чертёж.", "СП 71.13330 (изоляционные покрытия); СП 29.13330", false),
+  R("WC-05", "Санузел", "норма", "error", "Мокрые зоны над жилыми комнатами соседей", "Нельзя переносить санузел и кухню над жилыми комнатами соседей снизу.", "Запрет на перепланировку.", "Сохраните расположение мокрых зон или согласуйте проект.", "Жилищный кодекс РФ (ст. 25–26); СП 54.13330", false),
+  R("WC-06", "Санузел", "практика", "info", "Ревизия и инсталляция", "Люки доступа к коллекторам, счётчикам, кранам и стоякам; место под инсталляцию с учётом клавиши смыва.", "Ремонт без вскрытия плитки.", "Предусмотрите ревизионные люки.", "Практика", false),
+  R("EL-01", "Электрика", "норма", "error", "Электробезопасность мокрых зон", "Розетки не ближе 0,6 м к ванне/душу, только вне зон 0–2, с УЗО ≤ 30 мА.", "Риск поражения током.", "Перенесите розетки, поставьте УЗО.", "ГОСТ Р 50571.7.701; ПУЭ", true),
+  R("EL-02", "Электрика", "норма", "warn", "Розетки в жилых комнатах", "Не реже чем через 4 м по периметру комнаты (кроме дверных проёмов).", "Иначе удлинители.", "Добавьте розетки.", "СП 256.1325800", true),
+  R("EL-03", "Электрика", "практика", "info", "Выключатель у двери", "Выключатель у каждой двери со стороны ручки (в 100–150 мм от наличника), высота 900–1100 мм.", "Свет включается входя.", "Переместите выключатель.", "Практика", true),
+  R("EL-04", "Электрика", "норма", "warn", "Автоматы и сечение", "Автомат защищает кабель (ток ≤ допустимого), сумма мощности соответствует вводу.", "Перегрев и пожар.", "Подберите сечение/автомат по расчёту щита.", "ПУЭ; ГОСТ Р 50571.5.52", true),
+  R("EL-05", "Электрика", "практика", "info", "Щит: доступ", "Перед щитом свободно ≥ 800–1000 мм, место с запасом модулей 20–30%.", "Обслуживание и расширение.", "Проверьте нишу и запас.", "ПУЭ; практика", false),
+  R("SAFE-01", "Перепланировка и безопасность", "норма", "error", "Несущие стены", "Нельзя демонтировать несущие стены; проёмы — только по проекту и согласованию.", "Риск обрушения, незаконная перепланировка.", "Уберите демонтаж или закажите проект усиления.", "Жилищный кодекс РФ (ст. 25–29); СП 54.13330", true),
+  R("SAFE-02", "Перепланировка и безопасность", "норма", "warn", "Согласование перепланировки", "Перенос мокрых зон, проёмы в несущих стенах, объединение с лоджией — через согласование (МВК).", "Штрафы, отказ при продаже.", "Оформите проект и согласование до работ.", "Жилищный кодекс РФ (гл. 4); региональные правила", false),
+  R("SAFE-03", "Перепланировка и безопасность", "норма", "info", "Эвакуация и входная дверь", "Входная дверь открывается наружу или по проекту дома, ширина ≥ 900 мм; пути эвакуации свободны.", "Пожарная безопасность.", "Проверьте проект дома.", "СП 1.13130; СП 54.13330", false),
+  R("VENT-01", "Вентиляция и инженерия", "норма", "warn", "Вентиляция кухни и санузла", "В кухне и санузле вытяжной канал; нельзя перекрывать приточно-вытяжные каналы, оставляйте зазор под дверью/решётку.", "Влага, плесень, нарушение тяги.", "Добавьте вентрешётку, подрез двери.", "СП 60.13330; СП 54.13330", false),
+  R("VENT-02", "Вентиляция и инженерия", "практика", "info", "Радиаторы и мебель", "Не закрывайте радиаторы глухими шкафами и длинными шторами; зазор 50–100 мм.", "Теплоотдача падает до 20–30%.", "Сдвиньте мебель.", "Практика", false),
+  R("PLUM-01", "Вентиляция и инженерия", "норма", "error", "Диаметр канализации", "Унитаз — 110 мм, остальные приборы — не менее 50 мм; уклон 1–3 см на метр.", "Засоры.", "Пересчитайте трассы.", "СП 30.13330", true),
+];
+
+// ---------- геометрия ----------
+const rad = (d: number) => (d * Math.PI) / 180;
+interface Poly { pts: Pt[]; item: Item; kind: string; f: Pt; rx: Pt; w: number; d: number }
+const rectPoly = (c: Pt, w: number, d: number, ax: Pt, fz: Pt): Pt[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => ({ x: c.x + ax.x * sx! * w / 2 + fz.x * sz! * d / 2, y: c.y + ax.y * sx! * w / 2 + fz.y * sz! * d / 2 }));
+function pip(pt: Pt, poly: Pt[]) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i]!, b = poly[j]!; if (a.y > pt.y !== b.y > pt.y && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; }
+function rayHit(o: Pt, d: Pt, a: Pt, b: Pt): number | null { const ex = b.x - a.x, ey = b.y - a.y, den = d.x * ey - d.y * ex; if (Math.abs(den) < 1e-9) return null; const t = ((a.x - o.x) * ey - (a.y - o.y) * ex) / den, u = ((a.x - o.x) * d.y - (a.y - o.y) * d.x) / den; return t >= 0 && u >= 0 && u <= 1 ? t : null; }
+function segDist(p: Pt, a: Pt, b: Pt) { const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2)); return Math.hypot(p.x - (a.x + vx * t), p.y - (a.y + vy * t)); }
+
+const FLOORED = (it: Item) => (it.z ?? 0) < 500; // стоит на полу (настенные шкафы и зеркала не мешают проходу)
+const IGNORE = new Set(["mirror", "wall_cabinet", "hood", "tv", "ladder", "swing"]);
+
+export function audit(p: Project): Audit {
+  const f: AuditFinding[] = [], rules = new Map(KB.map((r) => [r.id, r]));
+  const add = (id: string, message: string, ref?: string, sev?: Sev) => { const r = rules.get(id)!; f.push({ ruleId: id, topic: r.topic, severity: sev ?? r.severity, title: r.title, message, ...(ref ? { ref } : {}), fix: r.fix, source: r.source }); };
+  const items = p.items.filter((i) => i.stage !== "demolition");
+  // ориентация: «перед» смотрит от ближайшей стены, как в 3D
+  const edges: [Pt, Pt][] = []; for (const r of p.rooms) if (r.outline) for (let i = 0; i < r.outline.length; i++) edges.push([r.outline[i]!, r.outline[(i + 1) % r.outline.length]!]);
+  const roomOf = (pt: Pt): Room | undefined => p.rooms.find((r) => r.outline && pip(pt, r.outline));
+  const polys: Poly[] = items.map((it) => {
+    const kind = it.kind ?? inferKind(it.name, it.z, it.h), swap = kind === "bed" && it.w > it.d;
+    let th = rad((it.rot ?? 0) + (swap ? 90 : 0)), bk = 0, bd = -2, best = 1e12, n = { x: 0, y: 1 };
+    for (const [a, b] of edges) { const dd = segDist(it.pos, a, b); if (dd < best) { best = dd; const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((it.pos.x - a.x) * vx + (it.pos.y - a.y) * vy) / l2)), cx = a.x + vx * t, cy = a.y + vy * t, l = Math.hypot(it.pos.x - cx, it.pos.y - cy) || 1; n = { x: (it.pos.x - cx) / l, y: (it.pos.y - cy) / l }; } }
+    for (let k = 0; k < 4; k++) { const a2 = th + (k * Math.PI) / 2, dp = -Math.sin(a2) * n.x + Math.cos(a2) * n.y; if (dp > bd + 1e-6) { bd = dp; bk = k; } }
+    th += (bk * Math.PI) / 2;
+    const fz = { x: -Math.sin(th), y: Math.cos(th) }, rx = { x: Math.cos(th), y: Math.sin(th) }, w = it.w, d = it.d;
+    return { pts: rectPoly(it.pos, w, d, rx, fz), item: it, kind, f: fz, rx, w, d };
+  });
+  const blockers = (self: Poly) => polys.filter((q) => q !== self && FLOORED(q.item) && !IGNORE.has(q.kind));
+  const clearance = (o: Pt, dir: Pt, self: Poly, max = 1500): number => {
+    let m = max; const segs: [Pt, Pt][] = [...edges];
+    for (const q of blockers(self)) for (let i = 0; i < q.pts.length; i++) segs.push([q.pts[i]!, q.pts[(i + 1) % q.pts.length]!]);
+    for (const [a, b] of segs) { const t = rayHit({ x: o.x + dir.x * 2, y: o.y + dir.y * 2 }, dir, a, b); if (t !== null && t < m) m = t; }
+    return Math.max(0, m);
+  };
+  const front = (q: Poly) => { const o0 = { x: q.item.pos.x + q.f.x * q.d / 2, y: q.item.pos.y + q.f.y * q.d / 2 }; let m = 1e9; for (const s of [-0.35, 0, 0.35]) m = Math.min(m, clearance({ x: o0.x + q.rx.x * q.w * s, y: o0.y + q.rx.y * q.w * s }, q.f, q)); return Math.round(m); };
+  const side = (q: Poly, sgn: 1 | -1) => { const o0 = { x: q.item.pos.x + q.rx.x * sgn * q.w / 2, y: q.item.pos.y + q.rx.y * sgn * q.w / 2 }; let m = 1e9; for (const s of [-0.3, 0, 0.3]) m = Math.min(m, clearance({ x: o0.x + q.f.x * q.d * s, y: o0.y + q.f.y * q.d * s }, { x: q.rx.x * sgn, y: q.rx.y * sgn }, q)); return Math.round(m); };
+  const nm = (q: Poly) => q.item.name || q.kind;
+  const need: Record<string, [string, number, number]> = { toilet: ["WC-01", 600, 800], toilet_wall: ["WC-01", 600, 800], sink: ["WC-02", 700, 800], sink_pedestal: ["WC-02", 700, 800], sink_wall: ["WC-02", 700, 800], sink_vessel: ["WC-02", 700, 800], sink_counter: ["WC-02", 700, 800], shower: ["WC-03", 600, 700], wardrobe: ["PASS-03", 700, 900], desk: ["DESK-01", 650, 800], kitchen_base: ["KIT-01", 900, 1100], kitchen_sink: ["KIT-01", 900, 1100], kitchen_hob: ["KIT-01", 900, 1100] };
+  const doneKitchen = new Set<string>();
+  for (const q of polys) {
+    const rule = need[q.kind]; if (!rule || !FLOORED(q.item) || q.item.stage === "existing" && q.kind === "shaft") continue;
+    if (q.kind.startsWith("kitchen") && (q.item.z ?? 0) > 100) continue;
+    const c = front(q); const [id, min, good] = rule;
+    if (c < min) add(id, `${nm(q)}: перед прибором/мебелью свободно ${c} мм, нужно не менее ${min} (комфортно ${good}).`, q.item.id, c < min * 0.7 ? "error" : undefined);
+    if (q.kind.startsWith("kitchen") && !doneKitchen.has(q.item.id)) doneKitchen.add(q.item.id);
+  }
+  // унитаз: от оси до стены/прибора с обеих сторон ≥ 350
+  for (const q of polys) if (q.kind === "toilet" || q.kind === "toilet_wall") { const l = side(q, 1) + q.w / 2, r = side(q, -1) + q.w / 2; const m = Math.min(l, r); if (m < 350) add("WC-01", `${nm(q)}: от оси унитаза до стены/прибора ${Math.round(m)} мм, нужно не менее 350–400.`, q.item.id); }
+  // ванна: подход с длинной стороны
+  for (const q of polys) if (q.kind === "bath") { const a = side(q, 1), b = side(q, -1), m = Math.max(a, b), longSideAlongX = q.w < q.d; void longSideAlongX; if (m < 600) add("WC-03", `${nm(q)}: свободный подход к ванне ${m} мм, нужно не менее 700.`, q.item.id); }
+  // кровать: подходы с длинных сторон
+  for (const q of polys) if (q.kind === "bed") {
+    const a = side(q, 1), b = side(q, -1), dbl = Math.min(q.item.w, q.item.d) >= 1300, lo = Math.min(a, b), hi = Math.max(a, b);
+    if (dbl && lo < 600) add("BED-01", `${nm(q)} (двуспальная): подход с одной стороны ${lo} мм, нужно 600–700 с каждой.`, q.item.id, hi >= 600 ? "info" : "warn");
+    if (!dbl && hi < 600) add("BED-01", `${nm(q)}: к кровати нет подхода (${hi} мм), нужно хотя бы с одной стороны 600.`, q.item.id);
+  }
+  // стол: вокруг 800/600
+  for (const q of polys) if (q.kind === "table" || q.kind === "table_round") { const sides = [side(q, 1), side(q, -1), front(q), clearance({ x: q.item.pos.x - q.f.x * q.d / 2, y: q.item.pos.y - q.f.y * q.d / 2 }, { x: -q.f.x, y: -q.f.y }, q)]; const m = Math.min(...sides); if (q.item.w >= 700 && m < 600) add("DIN-01", `${nm(q)}: вокруг стола минимум ${m} мм до стены/мебели, нужно 800–900 (хотя бы 600).`, q.item.id, "info"); }
+  // рабочий треугольник
+  for (const r of p.rooms) {
+    const inR = polys.filter((q) => r.outline && pip(q.item.pos, r.outline)), s = inR.find((q) => q.kind === "kitchen_sink"), h = inR.find((q) => q.kind === "kitchen_hob"), fr = inR.find((q) => q.kind === "fridge");
+    if (s && h) { const g = Math.hypot(s.item.pos.x - h.item.pos.x, s.item.pos.y - h.item.pos.y) - (s.w + h.w) / 2; if (g < 400) add("KIT-03", `Мойка и плита: между ними ${Math.round(Math.max(0, g))} мм столешницы, нужно не менее 400 (лучше 600).`, s.item.id); }
+    if (s && h && fr) { const d = (a: Poly, b: Poly) => Math.hypot(a.item.pos.x - b.item.pos.x, a.item.pos.y - b.item.pos.y), L = [d(s, h), d(h, fr), d(fr, s)], sum = L[0]! + L[1]! + L[2]!; if (Math.min(...L) < 1000 || Math.max(...L) > 2900 || sum > 8000 || sum < 3400) add("KIT-02", `Рабочий треугольник в «${r.name}»: стороны ${L.map((x) => Math.round(x)).join(" / ")} мм, сумма ${Math.round(sum)} мм (норма 3600–6600, до 8000 в больших кухнях).`, s.item.id); }
+  }
+  // дверной размах
+  for (const o of p.openings) if (o.kind === "door") {
+    const w = p.walls.find((x) => x.id === o.wall); if (!w) continue;
+    const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y), dx = (w.b.x - w.a.x) / L, dy = (w.b.y - w.a.y) / L, hs = (o.hinge ?? "start") === "start", off = hs ? o.offset : o.offset + o.width, hp = { x: w.a.x + dx * off, y: w.a.y + dy * off };
+    for (const q of polys) {
+      if (!FLOORED(q.item) || IGNORE.has(q.kind)) continue;
+      const room = p.rooms.find((r) => r.outline && r.walls.includes(o.wall) && pip(q.item.pos, r.outline) && (!o.room || r.id === o.room)); if (!room) continue;
+      const samp = [...q.pts, ...q.pts.map((a, i) => ({ x: (a.x + q.pts[(i + 1) % 4]!.x) / 2, y: (a.y + q.pts[(i + 1) % 4]!.y) / 2 }))];
+      if (samp.some((s) => Math.hypot(s.x - hp.x, s.y - hp.y) < o.width * 0.95 && Math.abs((s.x - hp.x) * -dy + (s.y - hp.y) * dx) > 80)) add("PASS-02", `Дверь ${o.id} (${o.width} мм) ${o.room ? "" : "— если она открывается в эту комнату, "}упирается в «${nm(q)}» в комнате «${room.name}».`, o.id, o.room ? undefined : "warn");
+    }
+  }
+  // двери: ширина
+  for (const o of p.openings) if (o.kind === "door") { const r = p.rooms.find((x) => x.walls.includes(o.wall)), wet = r ? /ванн|санузел|туалет|wc/i.test(r.name) : false, min = wet ? 600 : 700; if (o.width < min) add("DOOR-01", `Дверь ${o.id}: ширина ${o.width} мм, не менее ${min}${wet ? "" : " (лучше 800)"}.`, o.id); else if (!wet && o.width < 800) add("DOOR-01", `Дверь ${o.id}: ширина ${o.width} мм — допустимо, но удобнее 800–900.`, o.id, "info"); }
+  // окна, площади, высоты
+  for (const r of p.rooms) {
+    if (!r.outline) continue; const area = polygonArea(r.outline) / 1e6, n = r.name, wins = p.openings.filter((o) => o.kind === "window" && r.walls.includes(o.wall)).length;
+    const wet = /ванн|санузел|туалет|wc/i.test(n), living = !wet && /спальн|гостин|детск|кабинет/i.test(n), kitchen = /кухн/i.test(n);
+    if ((living || kitchen) && !wins) add("WIN-01", `«${r.name}»: нет окна.`, r.id);
+    if (living && /спальн|детск|кабинет/i.test(n) && !/гостин/i.test(n) && area < 8) add("ROOM-01", `«${r.name}»: ${area.toFixed(1)} м² меньше 8 м²${/кабинет/i.test(n) ? " (для кабинета это рекомендация, не жилая комната)" : ""}.`, r.id, /кабинет/i.test(n) ? "info" : "warn");
+    if (/гостин/i.test(n) && !kitchen && area < 12) add("ROOM-01", `«${r.name}»: ${area.toFixed(1)} м² меньше 12 м².`, r.id);
+    if (kitchen && !/гостин/i.test(n) && area < 8) add("ROOM-01", `«${r.name}»: ${area.toFixed(1)} м² меньше 8 м².`, r.id, area < 5 ? "error" : "warn");
+    const hh = Math.max(...r.walls.map((id) => p.walls.find((w) => w.id === id)?.height ?? 2700), 0); if (!wet && hh && hh < 2500) add("ROOM-02", `«${r.name}»: высота стен ${hh} мм меньше 2500.`, r.id);
+    // выключатель у двери
+    for (const o of p.openings.filter((x) => x.kind === "door" && r.walls.includes(x.wall))) { const w = p.walls.find((x) => x.id === o.wall)!, L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y), cx = w.a.x + ((w.b.x - w.a.x) / L) * (o.offset + o.width / 2), cy = w.a.y + ((w.b.y - w.a.y) / L) * (o.offset + o.width / 2); const sw = p.devices.filter((d) => ["switch", "passthrough"].includes(d.type) && "wall" in d.host && (d.host.room ? d.host.room === r.id : true)); const near = sw.some((d) => { const dw = p.walls.find((x) => x.id === (d.host as { wall: string }).wall); if (!dw) return false; const dl = Math.hypot(dw.b.x - dw.a.x, dw.b.y - dw.a.y), px = dw.a.x + ((dw.b.x - dw.a.x) / dl) * (d.host as { offset: number }).offset, py = dw.a.y + ((dw.b.y - dw.a.y) / dl) * (d.host as { offset: number }).offset; return Math.hypot(px - cx, py - cy) < 1600; }); if (sw.length && !near && !wet) add("EL-03", `«${r.name}»: у двери ${o.id} нет выключателя в радиусе 1,6 м.`, o.id, "info"); }
+  }
+  // несущие стены
+  for (const w of p.walls) if (w.loadBearing === "yes" && w.stage === "demolition") add("SAFE-01", `Стена ${w.id} несущая, но помечена к демонтажу.`, w.id);
+  // электрика и сантехника — из существующего набора правил
+  for (const x of checkProject(p)) { const id = /ГОСТ Р 50571.7|зон/.test(x.rule + x.message) ? "EL-01" : /СП 256/.test(x.rule) ? "EL-02" : /Диаметр|Канализ|СП 30/.test(x.rule + x.message) ? "PLUM-01" : /Практика \(900/.test(x.rule) ? "EL-03" : "EL-04"; const r0 = rules.get(id)!; f.push({ ruleId: id, topic: r0.topic, severity: x.severity, title: r0.title, message: x.message, ...(x.ref ? { ref: x.ref } : {}), fix: r0.fix, source: x.rule.includes("СП") || x.rule.includes("ГОСТ") || x.rule.includes("ПУЭ") ? x.rule : r0.source }); }
+  const roomName = (ref?: string): string | undefined => {
+    if (!ref) return undefined; const rm = p.rooms.find((r) => r.id === ref); if (rm) return rm.name;
+    const it = p.items.find((x) => x.id === ref); if (it) return roomOf(it.pos)?.name;
+    const op = p.openings.find((x) => x.id === ref); if (op) return p.rooms.find((r) => r.walls.includes(op.wall))?.name;
+    const d = p.devices.find((x) => x.id === ref); if (d && "wall" in d.host) return d.host.room ? p.rooms.find((r) => r.id === (d.host as { room?: string }).room)?.name : p.rooms.find((r) => r.walls.includes((d.host as { wall: string }).wall))?.name;
+    const w = p.walls.find((x) => x.id === ref); if (w) return p.rooms.find((r) => r.walls.includes(w.id))?.name; return undefined;
+  };
+  for (const x of f) { const rn = roomName(x.ref); if (rn) x.room = rn; }
+  const hit = new Set(f.map((x) => x.ruleId));
+  const counts: Record<Sev, number> = { error: 0, warn: 0, info: 0 }; for (const x of f) counts[x.severity]++;
+  f.sort((a, b) => ({ error: 0, warn: 1, info: 2 })[a.severity] - ({ error: 0, warn: 1, info: 2 })[b.severity]);
+  return { findings: f, manual: KB.filter((r) => !r.auto), rules: KB, counts, passed: KB.filter((r) => r.auto && !hit.has(r.id)).map((r) => r.id) };
+}
+
+const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+/** Печатный отчёт аудита: итоги, замечания по темам, пройденные проверки, ручной чек-лист и источники. */
+export function auditHtml(p: Project): string {
+  const a = audit(p), col = { error: "#c62828", warn: "#e08a00", info: "#2e6da4" }, lab = { error: "Ошибка", warn: "Предупреждение", info: "Рекомендация" };
+  const topics = [...new Set(KB.map((r) => r.topic))];
+  const body = topics.map((t) => { const fs = a.findings.filter((x) => x.topic === t); return `<h2>${esc(t)}</h2>${fs.length ? fs.map((x) => `<div class="f" style="border-left:6px solid ${col[x.severity]}"><b style="color:${col[x.severity]}">${lab[x.severity]}</b> · ${esc(x.title)} <small>(${x.ruleId})</small><br>${esc(x.message)}<br><i>Как исправить:</i> ${esc(x.fix)}<br><small>Источник: ${esc(x.source)}</small></div>`).join("") : "<p style='color:#2e7d32'>Замечаний по автоматическим проверкам нет.</p>"}`; }).join("");
+  const manual = topics.map((t) => { const m = a.manual.filter((r) => r.topic === t); return m.length ? `<h3>${esc(t)}</h3><ul>${m.map((r) => `<li>☐ <b>${esc(r.title)}</b> — ${esc(r.requirement)} <small>(${esc(r.source)})</small></li>`).join("")}</ul>` : ""; }).join("");
+  return `<!doctype html><html lang="ru"><meta charset="utf-8"><title>Аудит планировки — ${esc(p.name)}</title><style>body{font-family:Arial;max-width:900px;margin:20px auto;padding:0 16px}.f{background:#fafafa;margin:8px 0;padding:8px 12px}h2{border-bottom:1px solid #ccc;margin-top:28px}small{color:#666}</style><body><h1>Аудит планировки: ${esc(p.name)}</h1><p><b>Ошибок: ${a.counts.error}</b> · предупреждений: ${a.counts.warn} · рекомендаций: ${a.counts.info} · пройдено автоматических проверок: ${a.passed.length} из ${a.rules.filter((r) => r.auto).length}.</p><p style="background:#fff7e0;padding:8px"><b>Важно.</b> Это справочная проверка по набору правил. Числа и ссылки на своды правил сверяйте с действующими редакциями; отчёт не заменяет проект, расчёт и согласование перепланировки.</p>${body}<h2>Ручной чек-лист (код проверить не может)</h2>${manual}</body></html>`;
+}

@@ -242,3 +242,14 @@ describe("привязка плитки 3D к листам", () => {
     }
   });
 });
+
+import { audit, KB } from "../src/index.js";
+describe("аудит планировки", () => {
+  it("правила уникальны, у каждой автоматической проверки есть источник, аудит работает на тестовом проекте", () => {
+    expect(new Set(KB.map((r) => r.id)).size).toBe(KB.length);
+    for (const r of KB) { expect(r.source.length).toBeGreaterThan(3); expect(r.fix.length).toBeGreaterThan(3); }
+    const a = audit(roomProject().project);
+    expect(a.counts.error + a.counts.warn + a.counts.info).toBe(a.findings.length);
+    expect(a.manual.every((m) => !m.auto)).toBe(true);
+  });
+});

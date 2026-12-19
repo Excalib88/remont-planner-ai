@@ -42,7 +42,7 @@ function skirtProfile(type: string): [number, number][] {
   }
 }
 function skirtGeo(pts: [number, number][], len: number, areaPos: boolean): THREE.BufferGeometry {
-  const sh = new THREE.Shape(pts.map(([o, y]) => new THREE.Vector2(areaPos ? o : -o, y)));
+  const sh = new THREE.Shape(pts.map(([o, y]) => new THREE.Vector2(areaPos ? -o : o, y)));
   const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.rotateY(Math.PI / 2); return g;
 }
 
@@ -120,7 +120,7 @@ export function mount3d(host: HTMLElement): View3D {
         const mat = S(map || wlib ? 0xffffff : wcol, { ...(wlib ?? {}), map: wlib?.map ?? map, roughness: wlib ? 1 : wtype === "tile" ? 0.2 : 0.92, side: THREE.DoubleSide, transparent: opts.wallsOpacity < 1, opacity: opts.wallsOpacity, depthWrite: opts.wallsOpacity >= 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
         for (let i = 0; i < o.length; i++) {
           const a = o[i]!, b2 = o[(i + 1) % o.length]!, L = Math.hypot(b2.x - a.x, b2.y - a.y); if (L < 150) continue;
-          const dx = (b2.x - a.x) / L, dy = (b2.y - a.y) / L, nx = area > 0 ? dy : -dy, ny = area > 0 ? -dx : dx; // внутрь
+          const dx = (b2.x - a.x) / L, dy = (b2.y - a.y) / L, nx = area > 0 ? -dy : dy, ny = area > 0 ? dx : -dx; // внутрь комнаты (в плане Y вниз; area>0 — по часовой)
           const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(L * M, 0), new THREE.Vector2(L * M, H * M), new THREE.Vector2(0, H * M)]);
           const cuts: [number, number][] = [];
           for (const op of p.openings) {
