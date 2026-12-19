@@ -2,7 +2,7 @@ import type { Project, Room } from "./schema.js";
 import { renderPlanSvg, devicePos } from "./render2d.js";
 import { DEVICE_INFO, FIXTURES, PIPE_NAME, frameText } from "./devices.js";
 import { cableTotals, pipeTotals } from "./electric.js";
-import { panelCalc, panelSvg, cableJournalCsv } from "./panel.js";
+import { panelCalc, panelSvg, panelFrontSvg, cableJournalCsv } from "./panel.js";
 import { checkProject } from "./norms.js";
 import { tileLayout, tileLayoutSvg, type TileOptions } from "./tiles.js";
 import { wallPolygon } from "./geometry.js";
@@ -31,6 +31,7 @@ function sheetsFor(p: Project, role: Exclude<Role, "all">, tile?: Partial<TileOp
     out.push({ title: "Ведомость точек: тип, рамка, высота от чистого пола, цепь", body: table(["№", "Тип", "Рамка / посты", "Комната", "Высота, мм", "Цепь", "Назначение", "Примечание"], rows) });
     const calc = panelCalc(p);
     out.push({ title: "Однолинейная схема щита", body: panelSvg(calc) });
+    out.push({ title: "Щит: компоновка модулей (вид спереди)", body: panelFrontSvg(calc) });
     const ct = cableTotals(p);
     out.push({ title: "Кабельный журнал и расчёт", body: table(["Цепь", "Назначение", "P, кВт", "I, А", "Автомат", "Кривая", "УЗО/диф", "Кабель", "Фаза"], calc.circuits.map((c) => [c.id, c.name, c.kw, c.amps, `${c.breakerA} А`, c.curve, c.rcd, c.cable, c.phase])) + `<p>Ввод: ${calc.phases === 1 ? "1 фаза" : "3 фазы"}, вводной автомат ${calc.mainBreakerA} А, кабель ${calc.mainCable}. Установленная ${calc.totalKw} кВт, расчётная ${calc.demandKw} кВт.</p><p>Кабеля всего: ${ct.totalMeters ?? ""} м (с запасом).</p>` + (calc.warnings.length ? `<ul>${calc.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : "") });
     const f = checkProject(p).filter((x) => x.rule !== "Трассировка");
