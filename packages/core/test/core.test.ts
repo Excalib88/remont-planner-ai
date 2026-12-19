@@ -210,3 +210,16 @@ describe("смета", () => {
     expect(estimateToCsv(e)).toContain("ИТОГО");
   });
 });
+
+import { wallTileLayouts } from "../src/index.js";
+describe("плитка по стенам", () => {
+  it("делит стены комнаты на листы, вычитает дверной проём и считает подрезку", () => {
+    const s = roomProject();
+    const r = s.project.rooms[0]!;
+    const sheets = wallTileLayouts(s.project, r.id, { w: 300, h: 600, joint: 2, start: "corner", vstart: "floor", bond: 0 });
+    expect(sheets.length).toBeGreaterThanOrEqual(3);
+    for (const sh of sheets) { expect(sh.total).toBe(sh.full + sh.cut); expect(sh.cells.length).toBe(sh.total); expect(sh.length).toBeGreaterThan(300); }
+    const withDoor = sheets.find((x) => x.openings.some((o) => o.kind === "door"));
+    if (withDoor) expect(withDoor.cells.every((c) => !(c.u >= withDoor.openings[0]!.u0 && c.u + c.w <= withDoor.openings[0]!.u1 && c.v + c.h <= withDoor.openings[0]!.v1))).toBe(true);
+  });
+});

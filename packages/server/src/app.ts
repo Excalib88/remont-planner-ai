@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import { drawingPackageHtml, toDxf, checkProject, panelCalc, panelSvg, cableJournalCsv, panelFrontSvg, waterSchemeSvg, estimate, estimateToCsv, estimateHtml, type Role } from "@rpai/core";
+import { drawingPackageHtml, toDxf, checkProject, panelCalc, panelSvg, cableJournalCsv, panelFrontSvg, waterSchemeSvg, estimate, estimateToCsv, wallTilesHtml, wallTileLayouts, estimateHtml, type Role } from "@rpai/core";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,6 +74,15 @@ export function createApp(store: Store, manager?: ProjectManager): Server {
           if (req.method === "POST") { res.end(JSON.stringify({ ok: true, preset: manager.savePreset(JSON.parse(await body(req))) })); return; }
           if (req.method === "DELETE") { manager.deletePreset(decodeURIComponent(url.pathname.split("/").pop()!)); res.end(JSON.stringify({ ok: true })); return; }
         } catch (e) { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: (e as Error).message })); return; }
+      }
+      if (url.pathname.startsWith("/api/tile-walls/")) {
+        const q = url.searchParams, id = decodeURIComponent(url.pathname.split("/")[3] ?? "").replace(/\.(html|json)$/, "");
+        const num = (k: string) => (q.get(k) ? Number(q.get(k)) : undefined);
+        const o = { ...(num("w") ? { w: num("w")! } : {}), ...(num("h") ? { h: num("h")! } : {}), ...(num("joint") !== undefined ? { joint: num("joint")! } : {}), ...(num("height") ? { height: num("height")! } : {}), ...(q.get("start") === "corner" ? { start: "corner" as const } : {}), ...(q.get("vstart") === "top" ? { vstart: "top" as const } : {}), ...(num("bond") !== undefined ? { bond: num("bond")! } : {}) };
+        try {
+          if (url.pathname.endsWith(".json")) { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(wallTileLayouts(store.project, id, o))); return; }
+          res.setHeader("content-type", "text/html; charset=utf-8"); res.end(wallTilesHtml(store.project, id, o)); return;
+        } catch (e) { res.statusCode = 400; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ok: false, error: (e as Error).message })); return; }
       }
       if (manager && url.pathname.startsWith("/api/estimate")) {
         const q = url.searchParams, o = { wall: (q.get("wall") === "wallpaper" ? "wallpaper" : "paint") as "paint" | "wallpaper", contingencyPct: Number(q.get("contingency") ?? 10), includeWorks: q.get("works") !== "0", includeMaterials: q.get("materials") !== "0" };

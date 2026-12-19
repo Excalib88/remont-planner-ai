@@ -5,6 +5,8 @@ import { cableTotals, pipeTotals } from "./electric.js";
 import { panelCalc, panelSvg, panelFrontSvg, cableJournalCsv } from "./panel.js";
 import { checkProject } from "./norms.js";
 import { tileLayout, tileLayoutSvg, type TileOptions } from "./tiles.js";
+import { parseTile } from "./devices.js";
+import { wallTileSheets } from "./walltiles.js";
 import { waterSchemeSvg } from "./watersheme.js";
 import { wallPolygon } from "./geometry.js";
 
@@ -53,8 +55,9 @@ function sheetsFor(p: Project, role: Exclude<Role, "all">, tile?: Partial<TileOp
     const rooms = p.rooms.filter((r) => r.outline && isTileRoom(r));
     const sum: (string | number)[][] = [];
     for (const r of rooms) {
-      const t = tileLayout(p, r.id, tile);
+      const rt = r.floorTile ? parseTile(r.floorTile) : null, t = tileLayout(p, r.id, { ...(rt ? { w: rt.w, h: rt.h, joint: rt.joint } : {}), ...tile });
       out.push({ title: `Раскладка плитки: ${r.name}`, body: tileLayoutSvg(p, t) });
+      if (r.wallType === "tile") out.push(...wallTileSheets(p, r.id));
       sum.push([r.name, t.areaM2, `${t.tile.w}×${t.tile.h}`, t.full, t.cut, t.total, t.withReserve]);
     }
     out.push({ title: "Сводка по плитке", body: sum.length ? table(["Комната", "Площадь, м²", "Плитка, мм", "Целых", "Подрезка", "Всего", "С запасом"], sum) : "<p>Нет комнат с плиткой: задайте тип пола «Плитка» в свойствах комнаты.</p>" });
