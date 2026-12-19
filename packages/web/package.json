@@ -3,7 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build", "typecheck": "tsc --noEmit", "test": "echo \"web: проверка вручную в браузере\"" },
-  "dependencies": { "@rpai/core": "*" },
-  "devDependencies": { "typescript": "^5.6.0", "vite": "^5.4.0" }
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"web: проверка вручную в браузере\""
+  },
+  "dependencies": {
+    "@rpai/core": "*",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0"
+  }
 }

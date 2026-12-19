@@ -1,12 +1,13 @@
+import { mount3d, type View3D } from "./view3d.js";
 import {
-  angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
-  rectCorners, snapPoint, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
+  routeCircuit, cableTotals, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
+  rectCorners, snapPoint, DEVICE_INFO, frameText, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
 } from "@rpai/core";
 
 type Tool = "select" | "wall" | "rect" | "door" | "window" | "socket" | "switch" | "light" | "item" | "calib";
 const TOOLS: { id: Tool; name: string; key: string; hint: string }[] = [
   { id: "select", name: "Выбор", key: "V", hint: "Клик — выбрать, перетаскивание узла — двигать (соседние стены тянутся), Del — удалить" },
-  { id: "wall", name: "Стена", key: "W", hint: "Клик — точка. Цифры + Enter — длина. Shift — строго ортогонально. Esc/ПКМ — закончить, клик в начало — замкнуть" },
+  { id: "wall", name: "Стена", key: "W", hint: "Клик — точка. Цифры + Enter — длина. Shift — строго ортогонально. Esc/ПКМ-клик — закончить, ПКМ-перетаскивание или Пробел+мышь — двигать вид, клик в начало — замкнуть" },
   { id: "rect", name: "Контур", key: "R", hint: "Два клика по диагонали — четыре стены" },
   { id: "door", name: "Дверь", key: "D", hint: "Наведите на стену и кликните" },
   { id: "window", name: "Окно", key: "O", hint: "Наведите на стену и кликните" },
@@ -28,7 +29,10 @@ const VIEWS = ["existing", "demolition", "rough", "electric", "finish", "furnitu
 const $ = <T extends Element>(s: string) => document.querySelector(s) as T;
 const svg = $<SVGSVGElement>("#c");
 let project: Project | null = null;
-let tool: Tool = "wall";
+let tool: Tool = "select";
+let mode3d = false;
+let v3d: View3D | null = null;
+const st3 = { opacity: 1, heights: true, cables: true, furniture: true };
 let view = "finish";
 const st = { grid: true, snap: true, thickness: 100, stage: "rough", openW: 900, winW: 1500, item: Object.keys(ITEMS)[0]!, underlayOpacity: 0.5, showUnder: true };
 let cam = { tx: 60, ty: 60, s: 0.08 };
@@ -57,7 +61,7 @@ const send = (ops: Op[], label: string) => post("/api/ops", { ops, label });
 function flash(m: string) { $("#hint").textContent = m; setTimeout(updateHint, 3000); }
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onmessage = (e) => { project = JSON.parse(e.data).project; project!.walls.forEach((w) => used.add(w.id)); drawPlan(); drawOver(); panel(); };
+  ws.onmessage = (e) => { project = JSON.parse(e.data).project; project!.walls.forEach((w) => used.add(w.id)); drawPlan(); drawOver(); panel(); showTotals(); v3d?.update(project!); };
   ws.onclose = () => setTimeout(connect, 1000);
 }
 function nid(prefix: string, coll: { id: string }[]): string {
@@ -192,15 +196,15 @@ function commitWall(p: Pt) {
 
 svg.addEventListener("pointermove", (e) => {
   mouse = evPt(e);
-  if (pan) { cam.tx += e.clientX - pan.x; cam.ty += e.clientY - pan.y; pan = { x: e.clientX, y: e.clientY }; applyCam(); return; }
+  if (pan) { const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (pan.right && !pan.moved && Math.hypot(dx, dy) < 4) return; cam.tx += dx; cam.ty += dy; pan = { ...pan, x: e.clientX, y: e.clientY, moved: true }; svg.style.cursor = "grabbing"; applyCam(); return; }
   if (drag) { const sn = snapPoint(mouse, project!, { radius: px(10), grid: st.snap && st.grid ? gridStep(cam.s) : undefined }); drag.to = sn.p; previewDrag(); return; }
   drawOver();
 });
-let pan: { x: number; y: number } | null = null;
+let pan: { x: number; y: number; right?: boolean; moved?: boolean } | null = null;
 svg.addEventListener("pointerdown", (e) => {
   svg.setPointerCapture(e.pointerId);
   if (e.button === 1 || (e.button === 0 && spaceDown)) { pan = { x: e.clientX, y: e.clientY }; return; }
-  if (e.button === 2) { chain = []; typed = ""; drawOver(); return; }
+  if (e.button === 2) { pan = { x: e.clientX, y: e.clientY, right: true, moved: false }; return; }
   if (e.button !== 0 || !project) return;
   mouse = evPt(e);
   if (tool === "select") {
@@ -264,6 +268,8 @@ function previewDrag() {
   g("plan").innerHTML = planElements(tmp, view).els.join("");
 }
 svg.addEventListener("pointerup", () => {
+  if (pan?.right && !pan.moved) { chain = []; typed = ""; drawOver(); } // ПКМ без движения — закончить стену
+  if (pan) svg.style.cursor = tool === "select" ? "default" : "crosshair";
   pan = null;
   if (drag && project) {
     const d = drag; drag = null;
@@ -305,6 +311,28 @@ function del() {
   void send(ops, "удаление"); sel = null; panel(); drawOver();
 }
 
+// ---------- 3D и кабели ----------
+function toggle3d() {
+  mode3d = !mode3d;
+  const host = $<HTMLElement>("#v3"); host.style.display = mode3d ? "block" : "none"; svg.style.display = mode3d ? "none" : "block";
+  if (mode3d) { if (!v3d) v3d = mount3d(host); v3d.resize(); if (project) v3d.update(project); }
+  bar();
+}
+function routeAll() {
+  if (!project) return;
+  const ops: Op[] = [];
+  for (const c of project.cables) ops.push({ op: "remove", collection: "cables", id: c.id });
+  const tmp = { ...project, cables: [] as Project["cables"] };
+  for (const c of project.circuits) for (const k of routeCircuit(tmp, c.id)) { ops.push({ op: "add", collection: "cables", element: k as never }); tmp.cables.push(k); }
+  void send(ops, `кабели: ${tmp.cables.length}`);
+}
+function showTotals() {
+  if (!project) return;
+  const t = cableTotals(project);
+  const el2 = document.getElementById("tot");
+  if (el2) el2.textContent = project.cables.length ? ` кабеля всего ${t.totalMeters} м` : "";
+}
+
 // ---------- панели ----------
 function setTool(t: Tool) { tool = t; chain = []; typed = ""; calibPts = []; bar(); updateHint(); drawOver(); svg.style.cursor = t === "select" ? "default" : "crosshair"; }
 function updateHint() { $("#hint").textContent = TOOLS.find((x) => x.id === tool)!.hint; }
@@ -324,6 +352,7 @@ function bar() {
     <span class="sep"></span>
     <button id="und">↶</button><button id="red">↷</button><button id="fit">Вписать</button>
     <span class="sep"></span>
+    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label>` : ""}<button id="rt">Проложить кабели</button><span id="tot"></span>
     <label>Подложка <input id="uf" type="file" accept="image/*"></label>
     <label>прозр. <input id="uo" type="range" min="0.1" max="1" step="0.05" value="${st.underlayOpacity}" style="width:70px"></label>
     <label><input id="us" type="checkbox" ${st.showUnder ? "checked" : ""}> показать</label>`;
@@ -333,6 +362,9 @@ function bar() {
   on("#dw", (x) => (st.openW = Number(x.value) || 900)); on("#ww", (x) => (st.winW = Number(x.value) || 1500)); on("#it", (x) => (st.item = x.value));
   on("#vw", (x) => { view = x.value; drawPlan(); }); on("#gr", (x) => { st.grid = x.checked; drawGrid(); }); on("#sn", (x) => (st.snap = x.checked));
   on("#uo", (x) => { st.underlayOpacity = Number(x.value); drawUnder(); }); on("#us", (x) => { st.showUnder = x.checked; drawUnder(); });
+  $<HTMLButtonElement>("#m3").onclick = toggle3d;
+  if (mode3d) { on("#w3", (x) => { st3.opacity = Number(x.value); v3d?.setOpts({ wallsOpacity: st3.opacity }); }); on("#h3", (x) => { st3.heights = x.checked; v3d?.setOpts({ heights: x.checked }); }); on("#c3", (x) => { st3.cables = x.checked; v3d?.setOpts({ cables: x.checked }); }); on("#f3", (x) => { st3.furniture = x.checked; v3d?.setOpts({ furniture: x.checked }); }); }
+  $<HTMLButtonElement>("#rt").onclick = routeAll; showTotals();
   $<HTMLButtonElement>("#und").onclick = () => void post("/api/undo"); $<HTMLButtonElement>("#red").onclick = () => void post("/api/redo"); $<HTMLButtonElement>("#fit").onclick = fit;
   $<HTMLInputElement>("#uf").onchange = (e) => {
     const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;
@@ -356,10 +388,15 @@ function panel() {
   if (sel && e) {
     h += `<h4>${sel.c} / ${sel.id}</h4>`;
     if (sel.c === "walls") h += `<div>Длина: ${Math.round(wallLength(e))} мм</div>`;
+    if (sel.c === "devices") {
+      const inf = DEVICE_INFO[e.type];
+      h += `<div style="background:#fff;border:1px solid #ccc;padding:6px;margin:4px 0"><b>${inf?.abbr ?? "?"} — ${inf?.name ?? e.type}</b>${e.frame ? `<div>Рамка: ${frameText(e.frame)}</div>` : ""}<div style="margin-top:4px;color:#333">${inf?.about ?? ""}</div></div>`;
+    }
     if (sel.c === "devices") h += `<div>Высота: <input data-f="z" value="${e.host.z ?? ""}" style="width:70px"> мм (${e.type})</div>`;
     for (const [k, lbl] of FIELDS[sel.c] ?? []) h += `<div><label>${lbl}: <input data-f="${k}" value="${e[k] ?? ""}" style="width:110px"></label></div>`;
     h += `<p><button id="del">Удалить</button></p>`;
   }
+  h += `<h4>Условные обозначения</h4>` + Object.values(DEVICE_INFO).map((i) => `<div title="${i.about}"><b>${i.abbr}</b> — ${i.name}</div>`).join("");
   s.innerHTML = h;
   s.querySelectorAll<HTMLInputElement>("[data-f]").forEach((i) => (i.onchange = () => {
     if (!sel) return;
@@ -372,4 +409,4 @@ function panel() {
 
 bar(); updateHint(); applyCam();
 fetch("/api/project").then((r) => r.json()).then((p) => { project = p; p.walls.forEach((w: { id: string }) => used.add(w.id)); drawPlan(); fit(); panel(); connect(); });
-window.addEventListener("resize", applyCam);
+window.addEventListener("resize", () => { applyCam(); v3d?.resize(); });

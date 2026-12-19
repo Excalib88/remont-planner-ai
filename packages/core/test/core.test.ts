@@ -101,3 +101,37 @@ describe("редактор: привязки и построение", () => {
     expect(calibrationFactor({ x: 0, y: 0 }, { x: 100, y: 0 }, 3000)).toBe(30);
   });
 });
+
+import { routePath, pathLength, routeCircuit, cableTotals, wallBoxes, devicePos3 } from "../src/index.js";
+describe("электрика и 3D", () => {
+  it("трасса идёт вверх, по потолку и вниз", () => {
+    const path = routePath({ x: 0, y: 0, z: 300 }, { x: 3000, y: 2000, z: 900 }, 2700);
+    expect(path[1]!.z).toBe(2600);
+    expect(pathLength(path)).toBeCloseTo(2300 + 3000 + 2000 + 1700);
+  });
+  it("цепь собирается цепочкой и считаются метры", () => {
+    const s = new Store();
+    s.apply([
+      { op: "add", collection: "walls", element: { id: "w1", a: { x: 0, y: 0 }, b: { x: 5000, y: 0 }, thickness: 100 } },
+      { op: "add", collection: "circuits", element: { id: "С1", name: "розетки", kw: 2, breakerA: 16, cable: "ВВГнг 3×2,5" } },
+      { op: "add", collection: "devices", element: { id: "d1", type: "socket", host: { wall: "w1", offset: 1000, z: 300 }, circuit: "С1" } },
+      { op: "add", collection: "devices", element: { id: "d2", type: "socket", host: { wall: "w1", offset: 4000, z: 300 }, circuit: "С1" } },
+    ]);
+    const cables = routeCircuit(s.project, "С1");
+    expect(cables).toHaveLength(1);
+    s.apply(cables.map((c) => ({ op: "add" as const, collection: "cables" as const, element: c })));
+    const t = cableTotals(s.project, 10, 150);
+    expect(t.byCable["ВВГнг 3×2,5"]!.count).toBe(1);
+    expect(t.totalMeters).toBeGreaterThan(5);
+  });
+  it("стена режется вокруг проёма", () => {
+    const s = new Store();
+    s.apply([
+      { op: "add", collection: "walls", element: { id: "w1", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 } },
+      { op: "add", collection: "openings", element: { id: "o1", wall: "w1", kind: "window", offset: 1000, width: 1000, height: 1400, sill: 900 } },
+    ]);
+    const kinds = wallBoxes(s.project, s.project.walls[0]!).map((b) => b.kind).sort();
+    expect(kinds).toEqual(["lintel", "sill", "wall", "wall"]);
+    expect(devicePos3(s.project, { id: "x", type: "socket", host: { wall: "w1", offset: 500, z: 300 } } as never)!.z).toBe(300);
+  });
+});

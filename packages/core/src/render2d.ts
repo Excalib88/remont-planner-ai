@@ -1,5 +1,6 @@
 import { wallDir, wallPolygonJoined, polygonArea } from "./geometry.js";
 import type { Device, Project, Wall } from "./schema.js";
+import { DEVICE_INFO, frameText } from "./devices.js";
 
 const DEVICE_STYLE: Record<string, { c: string; t: string }> = {
   socket: { c: "#c00", t: "Р" }, socket2: { c: "#c00", t: "Р2" }, switch: { c: "#06c", t: "В" },
@@ -82,7 +83,7 @@ export function planElements(p: Project, viewId?: string, opts: { grid?: boolean
     const pos = devicePos(dv, wallById);
     if (!pos) continue;
     const st = DEVICE_STYLE[dv.type] ?? { c: "#000", t: "?" };
-    els.push(`<circle data-dev="${dv.id}" cx="${fmt(pos.x)}" cy="${fmt(pos.y)}" r="${dv.type === "light_ceiling" ? 90 : 70}" fill="#fff" stroke="${st.c}" stroke-width="14"/>`);
+    els.push(`<circle data-dev="${dv.id}" cx="${fmt(pos.x)}" cy="${fmt(pos.y)}" r="${dv.type === "light_ceiling" ? 90 : 70}" fill="#fff" stroke="${st.c}" stroke-width="14"><title>${esc(`${DEVICE_INFO[dv.type]?.name ?? dv.type}${dv.frame ? ` (${frameText(dv.frame)})` : ""}, высота ${Math.round(pos.z)} мм${dv.circuit ? `, цепь ${dv.circuit}` : ""}${dv.label ? ` — ${dv.label}` : ""}`)}</title></circle>`);
     if (st.t) els.push(`<text x="${fmt(pos.x)}" y="${fmt(pos.y + 25)}" font-size="70" text-anchor="middle" font-family="Arial" fill="${st.c}">${st.t}</text>`);
   }
   if (showDisc("electric")) for (const c of p.cables) {
