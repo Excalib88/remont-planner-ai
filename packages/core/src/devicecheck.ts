@@ -70,9 +70,8 @@ export function pointIssues(p: Project, pt: WallPoint): PointIssue[] {
     if (sgn !== 0 && hingeSide && onSwingSide && dist <= R.behindDoor && !sw) res.push({ kind: "behind-door", message: `за открытой дверью ${o.id}: полотно закроет точку` });
     if (sw && sgn !== 0 && Math.abs(pt.off - (o.offset + (sgn < 0 ? 0 : o.width))) <= 1500) {
       const g2 = edgeGap(pt, o);
-      const handleFree = handleSideFree(p, pt, o, hingeAtStart);
-      if (!handleFree) { /* со стороны ручки нет стены (окно, угол, другой проём) — выключатель остаётся у петель */ }
-      else if (hingeSide && onSwingSide && g2 <= R.behindDoor) res.push({ kind: "behind-door", message: `за открытой дверью ${o.id}: выключатель нужен со стороны ручки` });
+      const leaf = o.width + 50; // открытое на 180° полотно закрывает всю стену шириной с полотно у петель
+      if (hingeSide && onSwingSide && dist <= leaf) res.push({ kind: "behind-door", message: `за открытой дверью ${o.id}: полотно закроет выключатель (нужна сторона ручки, не ближе ${Math.round(leaf)} мм от петель)` });
       else if (hingeSide && g2 <= R.behindDoor) res.push({ kind: "door-side", message: `у двери ${o.id} выключатель со стороны петель — нужен со стороны ручки` });
       else if (g2 > R.switchMax) res.push({ kind: "switch-far", message: `в ${Math.round(g2)} мм от двери ${o.id}: у двери выключатель ставят в ${R.switchMin}–${R.switchMax} мм от проёма` });
     }
@@ -101,12 +100,4 @@ export function hiddenBehind(p: Project, pt: WallPoint): string | null {
     return it.name || it.id;
   }
   return null;
-}
-
-/** Есть ли со стороны ручки двери свободный участок стены под выключатель (70–400 мм от проёма, не ближе 150 мм к углу). */
-function handleSideFree(p: Project, pt: WallPoint, o: Opening, hingeAtStart: boolean): boolean {
-  const he = hingeAtStart ? o.offset + o.width : o.offset, s = hingeAtStart ? 1 : -1;
-  const a = he + s * R.switchMin, b = he + s * 400, lo = Math.min(a, b), hi = Math.max(a, b);
-  if (lo < 150 || hi > pt.len - 150) return false;
-  return !p.openings.some((x) => x.id !== o.id && x.wall === pt.wall.id && x.offset < hi + 70 && x.offset + x.width > lo - 70);
 }
