@@ -207,7 +207,7 @@ export function audit(p: Project): Audit {
   // несущие стены
   for (const w of p.walls) if (w.loadBearing === "yes" && w.stage === "demolition") add("SAFE-01", `Стена ${w.id} несущая, но помечена к демонтажу.`, w.id);
   // электрика и сантехника — из существующего набора правил
-  for (const x of checkProject(p)) { const id = /ГОСТ Р 50571.7|зон/.test(x.rule + x.message) ? "EL-01" : /СП 256/.test(x.rule) ? "EL-02" : /Диаметр|Канализ|СП 30/.test(x.rule + x.message) ? "PLUM-01" : /Практика \(900/.test(x.rule) ? "EL-03" : "EL-04"; const r0 = rules.get(id)!; f.push({ ruleId: id, topic: r0.topic, severity: x.severity, title: r0.title, message: x.message, ...(x.ref ? { ref: x.ref } : {}), fix: r0.fix, source: x.rule.includes("СП") || x.rule.includes("ГОСТ") || x.rule.includes("ПУЭ") ? x.rule : r0.source }); }
+  for (const x of checkProject(p)) { const id = /Расчёт ввода/.test(x.rule) ? "EL-04" : /ГОСТ Р 50571.7|зон/.test(x.rule + x.message) ? "EL-01" : /СП 256/.test(x.rule) ? "EL-02" : /Диаметр|Канализ|СП 30/.test(x.rule + x.message) ? "PLUM-01" : /Практика \(900/.test(x.rule) ? "EL-03" : "EL-04"; const r0 = rules.get(id)!; f.push({ ruleId: id, topic: r0.topic, severity: x.severity, title: r0.title, message: x.message, ...(x.ref ? { ref: x.ref } : {}), fix: r0.fix, source: x.rule.includes("СП") || x.rule.includes("ГОСТ") || x.rule.includes("ПУЭ") ? x.rule : r0.source }); }
   const roomName = (ref?: string): string | undefined => {
     if (!ref) return undefined; const rm = p.rooms.find((r) => r.id === ref); if (rm) return rm.name;
     const it = p.items.find((x) => x.id === ref); if (it) return roomOf(it.pos)?.name;

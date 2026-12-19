@@ -57,6 +57,6 @@ export function checkProject(p: Project): Finding[] {
   for (const d of p.devices) if (d.type === "toilet" && !p.pipes.some((x) => x.fixture === d.id && x.system === "sewer")) f.push({ severity: "info", rule: "Трассировка", message: `К унитазу ${d.id} не проложена канализация (запустите «Проложить трубы»)`, ref: d.id });
   // 7. общая мощность
   const kw = p.circuits.reduce((s, c) => s + c.kw, 0);
-  { const demand = kw * 0.5; if (demand > 15) f.push({ severity: "warn", rule: "Расчёт ввода (СП 256.1325800)", message: `Установленная мощность ${kw.toFixed(1)} кВт, с коэффициентом спроса 0,5 ≈ ${demand.toFixed(1)} кВт — больше 15 кВт однофазного ввода. Уточните выделенную мощность в технических условиях или планируйте трёхфазный ввод.`, ref: "panel" }); }
+  { const cap = p.powerKw ?? 15, demand = kw * 0.5; if (demand > cap) f.push({ severity: "warn", rule: "Расчёт ввода (СП 256.1325800)", message: `Выделено ${cap} кВт (однофазный ввод), установлено ${kw.toFixed(1)} кВт, с коэффициентом спроса 0,5 ≈ ${demand.toFixed(1)} кВт — больше выделенного. Нужно увеличить мощность по техусловиям или не включать одновременно варочную, духовку, бойлер, тёплые полы.`, ref: "panel" }); }
   return f;
 }

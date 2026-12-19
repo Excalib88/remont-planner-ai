@@ -163,6 +163,8 @@ export const Level = z.object({ id: z.string(), name: z.string(), floorZ: z.numb
 
 export const Project = z.object({
   schemaVersion: z.literal(1),
+  /** Выделенная мощность ввода, кВт (однофазный ввод); по умолчанию 15. */
+  powerKw: z.number().positive().optional(),
   name: z.string(),
   units: z.literal("mm"),
   levels: z.array(Level),
