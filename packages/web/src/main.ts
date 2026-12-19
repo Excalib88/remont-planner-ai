@@ -1,10 +1,10 @@
 import { mount3d, type View3D } from "./view3d.js";
 import {
-  routeCircuit, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
+  routeCircuit, routePipes, FIXTURES, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
   rectCorners, snapPoint, DEVICE_INFO, frameText, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
 } from "@rpai/core";
 
-type Tool = "select" | "wall" | "rect" | "door" | "window" | "socket" | "switch" | "light" | "item" | "calib";
+type Tool = "select" | "wall" | "rect" | "door" | "window" | "socket" | "switch" | "light" | "item" | "fixture" | "calib";
 const TOOLS: { id: Tool; name: string; key: string; hint: string }[] = [
   { id: "select", name: "Выбор", key: "V", hint: "Клик — выбрать, перетаскивание узла — двигать (соседние стены тянутся), Del — удалить" },
   { id: "wall", name: "Стена", key: "W", hint: "Клик — точка. Цифры + Enter — длина. Shift — строго ортогонально. Esc/ПКМ-клик — закончить, ПКМ-перетаскивание или Пробел+мышь — двигать вид, клик в начало — замкнуть" },
@@ -15,6 +15,7 @@ const TOOLS: { id: Tool; name: string; key: string; hint: string }[] = [
   { id: "switch", name: "Выключатель", key: "I", hint: "Клик по стене" },
   { id: "light", name: "Светильник", key: "L", hint: "Клик в комнате (потолок)" },
   { id: "item", name: "Предмет", key: "P", hint: "Выберите предмет в списке и кликните" },
+  { id: "fixture", name: "Сантехника/батарея", key: "H", hint: "Выберите прибор в списке и кликните по стене. Стояк (riser) ставится кликом в любом месте. Затем «Проложить трубы»" },
   { id: "calib", name: "Масштаб подложки", key: "K", hint: "Две точки на подложке с известным расстоянием, затем введите его в мм" },
 ];
 const ITEMS: Record<string, [number, number, number, string]> = {
@@ -24,7 +25,7 @@ const ITEMS: Record<string, [number, number, number, string]> = {
   "Батарея 1000×100": [1000, 100, 600, "#f5f5f5"],
 };
 const STAGES = ["existing", "demolition", "rough", "finish", "furniture"];
-const VIEWS = ["existing", "demolition", "rough", "electric", "finish", "furniture"];
+const VIEWS = ["existing", "demolition", "rough", "electric", "water", "heating", "finish", "furniture"];
 
 const $ = <T extends Element>(s: string) => document.querySelector(s) as T;
 const svg = $<SVGSVGElement>("#c");
@@ -32,9 +33,9 @@ let project: Project | null = null;
 let tool: Tool = "select";
 let mode3d = false;
 let v3d: View3D | null = null;
-const st3 = { opacity: 1, heights: true, cables: true, furniture: true };
+const st3 = { opacity: 1, heights: true, cables: true, furniture: true, pipes: true };
 let view = "finish";
-const st = { grid: true, snap: true, thickness: 100, stage: "rough", openW: 900, winW: 1500, item: Object.keys(ITEMS)[0]!, underlayOpacity: 0.5, showUnder: true };
+const st = { grid: true, snap: true, thickness: 100, stage: "rough", openW: 900, winW: 1500, item: Object.keys(ITEMS)[0]!, fixture: "toilet", underlayOpacity: 0.5, showUnder: true };
 let cam = { tx: 60, ty: 60, s: 0.08 };
 let sel: { c: string; id: string } | null = null;
 let chain: Pt[] = [];           // точки строящейся ломаной / углы контура
@@ -237,6 +238,13 @@ svg.addEventListener("pointerdown", (e) => {
     void send([{ op: "add", collection: "devices", element: { id: nid("d", project.devices), type: tool, host: { wall: h.wall, offset: h.offset, z: tool === "socket" ? 300 : 900 }, stage: "rough" } as never }], tool === "socket" ? "розетка" : "выключатель");
     return;
   }
+  if (tool === "fixture") {
+    if (st.fixture === "riser") { const q = previewPoint0(); void send([{ op: "add", collection: "devices", element: { id: nid("d", project.devices), type: "riser", host: { pos: { ...q, z: 0 } }, label: "Стояк/коллектор", stage: "existing" } as never }], "стояк"); return; }
+    const h = hitWall(project, mouse, px(14)); if (!h) return;
+    const room = project.rooms.find((r) => r.outline && r.walls.includes(h.wall))?.id;
+    void send([{ op: "add", collection: "devices", element: { id: nid("d", project.devices), type: st.fixture, host: { wall: h.wall, offset: h.offset, z: 300, ...(room ? { room } : {}) }, stage: "rough" } as never }], FIXTURES[st.fixture]!.name);
+    return;
+  }
   if (tool === "light") {
     const p = previewPoint0();
     void send([{ op: "add", collection: "devices", element: { id: nid("d", project.devices), type: "light_ceiling", host: { pos: { ...p, z: 2700 } }, stage: "rough" } as never }], "светильник");
@@ -340,6 +348,13 @@ function routeAll() {
   for (const c of project.circuits) for (const k of routeCircuit(tmp, c.id)) { ops.push({ op: "add", collection: "cables", element: k as never }); tmp.cables.push(k); }
   void send(ops, `кабели: ${tmp.cables.length}`);
 }
+function routePipesUi() {
+  if (!project) return;
+  try {
+    const pipes = routePipes(project);
+    void send([...project.pipes.map((x) => ({ op: "remove", collection: "pipes", id: x.id }) as Op), ...pipes.map((x) => ({ op: "add", collection: "pipes", element: x as never }) as Op)], `трубы: ${pipes.length}`);
+  } catch (err) { flash((err as Error).message); }
+}
 function showTotals() {
   if (!project) return;
   const t = cableTotals(project);
@@ -373,6 +388,7 @@ function bar() {
     <label>Стадия <select id="stg">${STAGES.map((s) => `<option ${s === st.stage ? "selected" : ""}>${s}</option>`).join("")}</select></label>
     <label>Дверь <input id="dw" type="number" value="${st.openW}" step="50" style="width:60px"></label>
     <label>Окно <input id="ww" type="number" value="${st.winW}" step="100" style="width:60px"></label>
+    <label>Прибор <select id="fx">${Object.entries(FIXTURES).map(([k, f]) => `<option value="${k}" ${k === st.fixture ? "selected" : ""}>${f.name}</option>`).join("")}</select></label>
     <label>Предмет <select id="it">${Object.keys(ITEMS).map((s) => `<option ${s === st.item ? "selected" : ""}>${s}</option>`).join("")}</select></label>
     <span class="sep"></span>
     <label>Вид <select id="vw">${VIEWS.map((s) => `<option ${s === view ? "selected" : ""}>${s}</option>`).join("")}</select></label>
@@ -381,19 +397,19 @@ function bar() {
     <span class="sep"></span>
     <button id="und">↶</button><button id="red">↷</button><button id="fit">Вписать</button>
     <span class="sep"></span>
-    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<span style="color:#ffd54a">3D: полёт как в играх (F или 🎮 — вкл/выкл): зажать ПКМ и двигать мышь — смотреть, WASD — лететь туда, куда смотрите, Пробел/C — вверх/вниз, Shift — быстро, колесо — скорость. Без полёта: мышь — вращать, колесо — масштаб, ПКМ — сдвиг</span><label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label>` : ""}<button id="rt">Проложить кабели</button><button id="bm">Ведомость</button><span id="tot"></span>
+    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<span style="color:#ffd54a">3D: полёт как в играх (F или 🎮 — вкл/выкл): зажать ПКМ и двигать мышь — смотреть, WASD — лететь туда, куда смотрите, Пробел/C — вверх/вниз, Shift — быстро, колесо — скорость. Без полёта: мышь — вращать, колесо — масштаб, ПКМ — сдвиг</span><label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label><label><input id="p3" type="checkbox" ${st3.pipes ? "checked" : ""}> трубы</label>` : ""}<button id="rt">Проложить кабели</button><button id="rp">Проложить трубы</button><button id="bm">Ведомость</button><span id="tot"></span>
     <label>Подложка <input id="uf" type="file" accept="image/*"></label>
     <label>прозр. <input id="uo" type="range" min="0.1" max="1" step="0.05" value="${st.underlayOpacity}" style="width:70px"></label>
     <label><input id="us" type="checkbox" ${st.showUnder ? "checked" : ""}> показать</label>`;
   b.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((x) => (x.onclick = () => setTool(x.dataset.tool as Tool)));
   const on = (id: string, f: (el: any) => void) => { ($(id) as any).onchange = ($(id) as any).oninput = (e: Event) => f(e.target); };
   on("#th", (x) => (st.thickness = Number(x.value) || 100)); on("#stg", (x) => (st.stage = x.value));
-  on("#dw", (x) => (st.openW = Number(x.value) || 900)); on("#ww", (x) => (st.winW = Number(x.value) || 1500)); on("#it", (x) => (st.item = x.value));
+  on("#dw", (x) => (st.openW = Number(x.value) || 900)); on("#ww", (x) => (st.winW = Number(x.value) || 1500)); on("#it", (x) => (st.item = x.value)); on("#fx", (x) => (st.fixture = x.value));
   on("#vw", (x) => { view = x.value; drawPlan(); }); on("#gr", (x) => { st.grid = x.checked; drawGrid(); }); on("#sn", (x) => (st.snap = x.checked));
   on("#uo", (x) => { st.underlayOpacity = Number(x.value); drawUnder(); }); on("#us", (x) => { st.showUnder = x.checked; drawUnder(); });
   $<HTMLButtonElement>("#m3").onclick = toggle3d;
-  if (mode3d) { on("#w3", (x) => { st3.opacity = Number(x.value); v3d?.setOpts({ wallsOpacity: st3.opacity }); }); on("#h3", (x) => { st3.heights = x.checked; v3d?.setOpts({ heights: x.checked }); }); on("#c3", (x) => { st3.cables = x.checked; v3d?.setOpts({ cables: x.checked }); }); on("#f3", (x) => { st3.furniture = x.checked; v3d?.setOpts({ furniture: x.checked }); }); }
-  $<HTMLButtonElement>("#rt").onclick = routeAll; $<HTMLButtonElement>("#bm").onclick = showBill; showTotals();
+  if (mode3d) { on("#w3", (x) => { st3.opacity = Number(x.value); v3d?.setOpts({ wallsOpacity: st3.opacity }); }); on("#h3", (x) => { st3.heights = x.checked; v3d?.setOpts({ heights: x.checked }); }); on("#c3", (x) => { st3.cables = x.checked; v3d?.setOpts({ cables: x.checked }); }); on("#f3", (x) => { st3.furniture = x.checked; v3d?.setOpts({ furniture: x.checked }); }); on("#p3", (x) => { st3.pipes = x.checked; v3d?.setOpts({ pipes: x.checked }); }); }
+  $<HTMLButtonElement>("#rt").onclick = routeAll; $<HTMLButtonElement>("#rp").onclick = routePipesUi; $<HTMLButtonElement>("#bm").onclick = showBill; showTotals();
   $<HTMLButtonElement>("#und").onclick = () => void post("/api/undo"); $<HTMLButtonElement>("#red").onclick = () => void post("/api/redo"); $<HTMLButtonElement>("#fit").onclick = fit;
   $<HTMLInputElement>("#uf").onchange = (e) => {
     const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;

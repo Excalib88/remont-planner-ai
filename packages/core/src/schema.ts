@@ -66,6 +66,8 @@ export type Item = z.infer<typeof Item>;
 export const DeviceType = z.enum([
   "socket", "socket2", "switch", "passthrough", "tv", "lan",
   "light_ceiling", "light_wall", "panel", "lowv", "pe_box",
+  // сантехника и отопление
+  "sink", "kitchen_sink", "toilet", "bath", "shower", "washer", "dishwasher", "radiator", "riser",
 ]);
 export const Device = z.object({
   ...base,
@@ -101,6 +103,18 @@ export const Cable = z.object({
 });
 export type Cable = z.infer<typeof Cable>;
 
+export const PipeSystem = z.enum(["cold", "hot", "sewer", "heat_supply", "heat_return"]);
+export type PipeSystem = z.infer<typeof PipeSystem>;
+export const Pipe = z.object({
+  ...base,
+  system: PipeSystem,
+  /** Внешний диаметр, мм. */
+  d: z.number().positive(),
+  path: z.array(Pt3).min(2),
+  fixture: z.string().optional(),
+});
+export type Pipe = z.infer<typeof Pipe>;
+
 export const View = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -124,11 +138,12 @@ export const Project = z.object({
   devices: z.array(Device),
   circuits: z.array(Circuit),
   cables: z.array(Cable),
+  pipes: z.array(Pipe).default([]),
   views: z.array(View),
 });
 export type Project = z.infer<typeof Project>;
 
-export const COLLECTIONS = ["walls", "openings", "rooms", "items", "devices", "circuits", "cables", "views"] as const;
+export const COLLECTIONS = ["walls", "openings", "rooms", "items", "devices", "circuits", "cables", "pipes", "views"] as const;
 export type Collection = (typeof COLLECTIONS)[number];
 
-export const ELEMENT_SCHEMAS = { walls: Wall, openings: Opening, rooms: Room, items: Item, devices: Device, circuits: Circuit, cables: Cable, views: View } as const;
+export const ELEMENT_SCHEMAS = { walls: Wall, openings: Opening, rooms: Room, items: Item, devices: Device, circuits: Circuit, cables: Cable, pipes: Pipe, views: View } as const;

@@ -1,5 +1,6 @@
 import { polygonArea } from "./geometry.js";
-import { cableTotals } from "./electric.js";
+import { cableTotals, pipeTotals } from "./electric.js";
+import { FIXTURES, PIPE_NAME } from "./devices.js";
 import type { Project, Pt } from "./schema.js";
 
 export interface BillLine { section: string; item: string; qty: number; unit: string; note?: string }
@@ -59,6 +60,13 @@ export function billOfMaterials(p: Project, o: Partial<BillOptions> = {}): BillL
   const ct = cableTotals(p);
   for (const [name, v] of Object.entries(ct.byCable)) add("Электрика", `Кабель ${name}`, v.withReserve, "м", `по трассам ${v.meters} м + запас 10%`);
   add("Электрика", "Гофра/кабель-канал (по длине кабелей)", ct.totalMeters, "м");
+  // сантехника и отопление
+  const fx = new Map<string, number>();
+  for (const d of p.devices) if (FIXTURES[d.type] && d.type !== "riser") fx.set(d.type, (fx.get(d.type) ?? 0) + 1);
+  for (const [t, n] of fx) add(t === "radiator" ? "Отопление" : "Сантехника", FIXTURES[t]!.name, n, "шт.");
+  const pt = pipeTotals(p);
+  for (const [sys, v] of Object.entries(pt.bySystem)) add(sys.startsWith("heat") ? "Отопление" : "Сантехника", `Труба ${PIPE_NAME[sys]} (Ø ${v.d.join("/")} мм)`, v.withReserve, "м", `по трассам ${v.meters} м + запас 10%`);
+  if (pt.fittings) add("Сантехника", "Фитинги: углы/отводы (по изгибам трасс)", pt.fittings, "шт.");
   for (const c of p.circuits) add("Щит", `Автомат ${c.id} ${c.curve}${c.breakerA} А (${c.name})`, 1, "шт.");
   return lines;
 }

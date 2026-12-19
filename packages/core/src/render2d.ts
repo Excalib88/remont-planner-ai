@@ -1,6 +1,7 @@
 import { wallDir, wallPolygonJoined, polygonArea } from "./geometry.js";
 import type { Device, Project, Wall } from "./schema.js";
-import { DEVICE_INFO, frameText } from "./devices.js";
+import { DEVICE_INFO, FIXTURES, PIPE_COLOR, PIPE_NAME, deviceDiscipline, frameText } from "./devices.js";
+import { fixtureBox } from "./solid3d.js";
 
 const DEVICE_STYLE: Record<string, { c: string; t: string }> = {
   socket: { c: "#c00", t: "Р" }, socket2: { c: "#c00", t: "Р2" }, switch: { c: "#06c", t: "В" },
@@ -78,8 +79,18 @@ export function planElements(p: Project, viewId?: string, opts: { grid?: boolean
       els.push(`<rect data-item="${it.id}" x="${fmt(it.pos.x - it.w / 2)}" y="${fmt(it.pos.y - it.d / 2)}" width="${fmt(it.w)}" height="${fmt(it.d)}" transform="rotate(${rot} ${fmt(it.pos.x)} ${fmt(it.pos.y)})" fill="${it.color ?? "#ddd"}" fill-opacity=".6" stroke="#555" stroke-width="8"/>`);
     }
   }
-  if (showDisc("electric")) for (const dv of p.devices) {
-    if (!showStage(dv.stage)) continue;
+  for (const pp of p.pipes) {
+    if (!showStage(pp.stage) || !showDisc(pp.system.startsWith("heat") ? "hvac" : "water")) continue;
+    els.push(`<polyline points="${pp.path.map((q) => `${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="none" stroke="${PIPE_COLOR[pp.system]}" stroke-width="${Math.max(18, pp.d * 1.2)}" stroke-linejoin="round"${pp.system === "sewer" ? ' stroke-dasharray="120 60"' : ""}><title>${esc(PIPE_NAME[pp.system]!)} Ø${pp.d}</title></polyline>`);
+  }
+  for (const dv of p.devices) {
+    if (!showStage(dv.stage) || !showDisc(deviceDiscipline(dv.type))) continue;
+    const fx = FIXTURES[dv.type];
+    if (fx) {
+      const b = fixtureBox(p, dv);
+      if (b) els.push(`<rect x="${fmt(b.x - b.w / 2)}" y="${fmt(b.y - b.d / 2)}" width="${fmt(b.w)}" height="${fmt(b.d)}" transform="rotate(${(b.rot * 180) / Math.PI} ${fmt(b.x)} ${fmt(b.y)})" fill="${fx.color}" stroke="#334" stroke-width="12" fill-opacity=".9"><title>${esc(fx.name)}</title></rect><text x="${fmt(b.x)}" y="${fmt(b.y + 22)}" font-size="60" text-anchor="middle" font-family="Arial" fill="#223">${esc(fx.name.split(" ")[0]!)}</text>`);
+      continue;
+    }
     const pos = devicePos(dv, wallById);
     if (!pos) continue;
     const st = DEVICE_STYLE[dv.type] ?? { c: "#000", t: "?" };

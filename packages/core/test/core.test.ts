@@ -135,3 +135,25 @@ describe("электрика и 3D", () => {
     expect(devicePos3(s.project, { id: "x", type: "socket", host: { wall: "w1", offset: 500, z: 300 } } as never)!.z).toBe(300);
   });
 });
+
+import { routePipes, pipeTotals, fixtureBox } from "../src/index.js";
+describe("вода и отопление", () => {
+  it("трубы идут от стояка к приборам, считаются метры", () => {
+    const s = new Store();
+    s.apply([
+      { op: "add", collection: "walls", element: { id: "w1", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 } },
+      { op: "add", collection: "devices", element: { id: "r1", type: "riser", host: { pos: { x: 100, y: 500, z: 0 } } } },
+      { op: "add", collection: "devices", element: { id: "t1", type: "toilet", host: { wall: "w1", offset: 3000, z: 300 } } },
+      { op: "add", collection: "devices", element: { id: "b1", type: "bath", host: { wall: "w1", offset: 1000, z: 300 } } },
+    ]);
+    const pipes = routePipes(s.project);
+    expect(pipes.map((x) => x.system).sort()).toEqual(["cold", "cold", "hot", "sewer", "sewer"]);
+    expect(pipes.find((x) => x.system === "sewer" && x.fixture === "t1")!.d).toBe(110);
+    s.apply(pipes.map((x) => ({ op: "add" as const, collection: "pipes" as const, element: x })));
+    expect(pipeTotals(s.project).bySystem.cold!.meters).toBeGreaterThan(5);
+    expect(fixtureBox(s.project, s.project.devices[2]!)!.w).toBe(1700);
+  });
+  it("без стояка — понятная ошибка", () => {
+    expect(() => routePipes(new Store().project)).toThrow(/стояк/);
+  });
+});

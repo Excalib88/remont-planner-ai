@@ -47,3 +47,35 @@ export function devicePos3(p: Project, d: Device): Pt3 | null {
 
 export type { Pt };
 export { wallPolygonJoined };
+
+import { FIXTURES } from "./devices.js";
+import type { Pipe, PipeSystem } from "./schema.js";
+
+/** Габаритный ящик прибора: центр (x,y), размеры вдоль стены/от стены, поворот так, чтобы глубина шла от стены в комнату. */
+export function fixtureBox(p: Project, d: Device): { x: number; y: number; w: number; d: number; rot: number; z0: number; h: number } | null {
+  const f = FIXTURES[d.type]; if (!f) return null;
+  const host = d.host;
+  if ("pos" in host) return { x: host.pos.x, y: host.pos.y, w: f.w, d: f.d, rot: 0, z0: f.z0, h: f.h };
+  const w = p.walls.find((x) => x.id === host.wall); if (!w) return null;
+  const dir = wallDir(w);
+  const n = { x: -dir.y, y: dir.x };
+  const room = host.room ? p.rooms.find((r) => r.id === host.room) : undefined;
+  let sign = 1;
+  const mx = w.a.x + dir.x * host.offset, my = w.a.y + dir.y * host.offset;
+  if (room?.outline) {
+    const cx = room.outline.reduce((s, q) => s + q.x, 0) / room.outline.length, cy = room.outline.reduce((s, q) => s + q.y, 0) / room.outline.length;
+    sign = (cx - mx) * n.x + (cy - my) * n.y >= 0 ? 1 : -1;
+  }
+  const off = w.thickness / 2 + f.d / 2;
+  return { x: mx + n.x * sign * off, y: my + n.y * sign * off, w: f.w, d: f.d, rot: Math.atan2(dir.y, dir.x), z0: f.z0, h: f.h };
+}
+
+/** Точка подключения системы у прибора (на лицевой грани стены), мм. */
+export function fixtureConnection(p: Project, d: Device, system: PipeSystem): Pt3 | null {
+  const f = FIXTURES[d.type]; const need = f?.needs[system]; if (!f || !need) return null;
+  const a = devicePos3(p, { ...d, host: "pos" in d.host ? d.host : { ...d.host, z: need.z } } as Device);
+  return a ? { ...a, z: need.z } : null;
+}
+
+export function pipeFixtureSystems(d: Device): PipeSystem[] { return Object.keys(FIXTURES[d.type]?.needs ?? {}) as PipeSystem[]; }
+export type { Pipe };

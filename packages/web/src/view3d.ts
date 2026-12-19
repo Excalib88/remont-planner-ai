@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { DEVICE_INFO, devicePos3, wallBoxes, type Project } from "@rpai/core";
+import { DEVICE_INFO, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
 
 const DEV_COLOR: Record<string, number> = {
   socket: 0xcc0000, socket2: 0xcc0000, switch: 0x0066cc, passthrough: 0x0066cc, tv: 0x880088, lan: 0x880088,
@@ -9,7 +9,7 @@ const DEV_COLOR: Record<string, number> = {
 const CIRCUIT_COLORS = [0xe6194b, 0x3cb44b, 0x4363d8, 0xf58231, 0x911eb4, 0x008080, 0x9a6324, 0x800000, 0x808000, 0x000075];
 
 export interface View3D { syncBtn(): void; fly(on?: boolean): boolean; isFlying(): boolean; move(forward: number, right: number, fast?: boolean): void; zoom(k: number): void; turn(deg: number): void; top(): void; home(): void; update(p: Project): void; resize(): void; setOpts(o: Partial<Opts>): void; el: HTMLCanvasElement }
-interface Opts { wallsOpacity: number; heights: boolean; cables: boolean; furniture: boolean }
+interface Opts { wallsOpacity: number; heights: boolean; cables: boolean; furniture: boolean; pipes: boolean }
 
 /** Проект (мм, Y вниз, Z вверх) → three (X, Y=вверх, Z=вниз по плану), единицы — метры. */
 const M = 0.001;
@@ -25,7 +25,7 @@ export function mount3d(host: HTMLElement): View3D {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 1.1));
   const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(10, 20, 5); scene.add(sun);
   const root = new THREE.Group(); scene.add(root);
-  const opts: Opts = { wallsOpacity: 1, heights: true, cables: true, furniture: true };
+  const opts: Opts = { wallsOpacity: 1, heights: true, cables: true, furniture: true, pipes: true };
   let last: Project | null = null;
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
   const tip = document.createElement("div");
@@ -81,6 +81,14 @@ export function mount3d(host: HTMLElement): View3D {
       root.add(tag(m, `${it.name} ${it.w}×${it.d}×${it.h}, низ ${it.z}`));
     }
     for (const d of p.devices) {
+      const fx = FIXTURES[d.type];
+      if (fx) {
+        const b = fixtureBox(p, d); if (!b) continue;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b.w * M, b.h * M, b.d * M), new THREE.MeshLambertMaterial({ color: fx.color }));
+        m.position.copy(P(b.x, b.y, b.z0 + b.h / 2)); m.rotation.y = -b.rot;
+        root.add(tag(m, `${fx.name}${d.label ? ` · ${d.label}` : ""}`));
+        continue;
+      }
       const q = devicePos3(p, d); if (!q) continue;
       const big = d.type === "panel";
       const m = new THREE.Mesh(new THREE.BoxGeometry((big ? 500 : 80) * M, (big ? 700 : 80) * M, (big ? 150 : 40) * M), new THREE.MeshBasicMaterial({ color: DEV_COLOR[d.type] ?? 0x333333 }));
@@ -96,6 +104,11 @@ export function mount3d(host: HTMLElement): View3D {
         const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(2, c.path.length * 4), 0.012, 6, false), new THREE.MeshBasicMaterial({ color }));
         root.add(tag(tube, `кабель ${c.circuit} · ${c.cable}`));
       }
+    }
+    if (opts.pipes) for (const pp of p.pipes) {
+      const curve = new THREE.CatmullRomCurve3(pp.path.map((q) => P(q.x, q.y, q.z)), false, "catmullrom", 0);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(2, pp.path.length * 4), (pp.d / 2) * M * 1.2, 8, false), new THREE.MeshBasicMaterial({ color: PIPE_COLOR[pp.system] }));
+      root.add(tag(tube, `${PIPE_NAME[pp.system]} Ø${pp.d}`));
     }
   }
   function resize() {

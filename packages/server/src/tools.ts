@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COLLECTIONS, billOfMaterials, billToCsv, cableTotals, routeCircuit, devicePos, polygonArea, renderPlanSvg, wallLength, type Op, type Project, type Store } from "@rpai/core";
+import { COLLECTIONS, billOfMaterials, billToCsv, cableTotals, routeCircuit, routePipes, pipeTotals, devicePos, polygonArea, renderPlanSvg, wallLength, type Op, type Project, type Store } from "@rpai/core";
 
 export interface ToolDef {
   name: string;
@@ -11,7 +11,7 @@ export interface ToolDef {
 
 const Pt = z.object({ x: z.number(), y: z.number() });
 const Coll = z.enum(COLLECTIONS);
-const PREFIX: Record<string, string> = { walls: "w", openings: "o", rooms: "r", items: "i", devices: "d", circuits: "c", cables: "k", views: "v" };
+const PREFIX: Record<string, string> = { walls: "w", openings: "o", rooms: "r", items: "i", devices: "d", circuits: "c", cables: "k", pipes: "p", views: "v" };
 
 export function nextId(p: Project, collection: string): string {
   const used = new Set((p[collection as keyof Project] as { id: string }[]).map((e) => e.id));
@@ -175,6 +175,16 @@ export const tools: ToolDef[] = [
       for (const id of ids) for (const k of routeCircuit(tmp, id)) { const cid = `k${++n}_${id}`; const c = { ...k, id: cid }; tmp.cables.push(c); ops.push({ op: "add", collection: "cables", element: c as never }); }
       s.apply(ops, `кабели: ${n}`);
       return { cables: n, totals: cableTotals(s.project) };
+    },
+  },
+  {
+    name: "route_pipes", description: "Проложить трубы (ХВС, ГВС, канализация, отопление) от стояка riser к приборам: sink, kitchen_sink, toilet, bath, shower, washer, dishwasher, radiator. Прибор ставится place_device (type, wall, offset). Старые трубы заменяются.",
+    shape: {},
+    run: (s) => {
+      const pipes = routePipes(s.project);
+      const ops: Op[] = [...s.project.pipes.map((x) => ({ op: "remove" as const, collection: "pipes" as const, id: x.id })), ...pipes.map((x) => ({ op: "add" as const, collection: "pipes" as const, element: x as never }))];
+      s.apply(ops, `трубы: ${pipes.length}`);
+      return { pipes: pipes.length, totals: pipeTotals(s.project) };
     },
   },
   { name: "cable_totals", readOnly: true, description: "Сколько метров кабеля по маркам (с запасами).", shape: {}, run: (s) => cableTotals(s.project) },

@@ -21,3 +21,35 @@ export function frameText(frame?: string): string {
   const alias: Record<string, string> = { switch2: "Выключатель двухклавишный", pass2: "Проходной двухклавишный", pass: "Проходной", cross: "Перекрёстный", out: "Вывод кабеля" };
   return frame.split("+").map((t) => alias[t] ?? DEVICE_INFO[t]?.name ?? t).join(" + ");
 }
+
+import type { Discipline, PipeSystem } from "./schema.js";
+
+export interface Fixture {
+  name: string;
+  /** Габариты прибора, мм: ширина вдоль стены, глубина от стены, высота. */
+  w: number; d: number; h: number; z0: number;
+  /** Подключения: система → { высота вывода над полом, диаметр трубы }. */
+  needs: Partial<Record<PipeSystem, { z: number; d: number }>>;
+  discipline: Discipline;
+  color: string;
+}
+
+export const FIXTURES: Record<string, Fixture> = {
+  sink: { name: "Раковина", w: 600, d: 450, h: 850, z0: 0, discipline: "water", color: "#ffffff", needs: { cold: { z: 550, d: 20 }, hot: { z: 550, d: 20 }, sewer: { z: 450, d: 50 } } },
+  kitchen_sink: { name: "Мойка кухонная", w: 600, d: 600, h: 850, z0: 0, discipline: "water", color: "#cfd8dc", needs: { cold: { z: 500, d: 20 }, hot: { z: 500, d: 20 }, sewer: { z: 400, d: 50 } } },
+  toilet: { name: "Унитаз", w: 400, d: 700, h: 800, z0: 0, discipline: "water", color: "#ffffff", needs: { cold: { z: 250, d: 20 }, sewer: { z: 150, d: 110 } } },
+  bath: { name: "Ванна", w: 1700, d: 750, h: 600, z0: 0, discipline: "water", color: "#ffffff", needs: { cold: { z: 700, d: 20 }, hot: { z: 700, d: 20 }, sewer: { z: 60, d: 50 } } },
+  shower: { name: "Душевая", w: 900, d: 900, h: 2000, z0: 0, discipline: "water", color: "#bfe3f5", needs: { cold: { z: 1000, d: 20 }, hot: { z: 1000, d: 20 }, sewer: { z: 60, d: 50 } } },
+  washer: { name: "Стиральная машина", w: 600, d: 600, h: 850, z0: 0, discipline: "water", color: "#eeeeee", needs: { cold: { z: 300, d: 20 }, sewer: { z: 800, d: 50 } } },
+  dishwasher: { name: "Посудомоечная машина", w: 600, d: 600, h: 850, z0: 0, discipline: "water", color: "#dddddd", needs: { cold: { z: 300, d: 20 }, sewer: { z: 500, d: 50 } } },
+  radiator: { name: "Радиатор отопления", w: 1000, d: 100, h: 600, z0: 150, discipline: "hvac", color: "#f4f4f4", needs: { heat_supply: { z: 250, d: 20 }, heat_return: { z: 250, d: 20 } } },
+  riser: { name: "Стояк / коллектор", w: 300, d: 300, h: 2700, z0: 0, discipline: "water", color: "#8899aa", needs: {} },
+};
+
+export const PIPE_COLOR: Record<string, string> = { cold: "#1e6fd9", hot: "#d62828", sewer: "#7a7a7a", heat_supply: "#e76f00", heat_return: "#8a4fff" };
+export const PIPE_NAME: Record<string, string> = { cold: "Холодная вода (ХВС)", hot: "Горячая вода (ГВС)", sewer: "Канализация", heat_supply: "Отопление, подача", heat_return: "Отопление, обратка" };
+
+/** Дисциплина устройства для фильтрации по видам. */
+export function deviceDiscipline(type: string): Discipline {
+  return FIXTURES[type]?.discipline ?? "electric";
+}
