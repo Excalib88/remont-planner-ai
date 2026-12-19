@@ -72,7 +72,12 @@ export function inferKind(name: string, z = 0, h = 0): string {
   if (/пмм|посудом/.test(n)) return "dishwasher";
   if (/стир/.test(n)) return "washer";
   if (/ванн/.test(n)) return "bath";
+  if (/инсталляц|подвесн\S* унитаз|унитаз подвесн/.test(n)) return "toilet_wall";
   if (/унитаз/.test(n)) return "toilet";
+  if (/накладн/.test(n)) return "sink_vessel";
+  if (/тумб\S* с раковин|раковин\S* в столешниц|врезн/.test(n)) return "sink_counter";
+  if (/тюльпан|пьедестал/.test(n)) return "sink_pedestal";
+  if (/подвесн\S* раковин|раковин\S* подвесн/.test(n)) return "sink_wall";
   if (/раковин/.test(n)) return "sink";
   if (/душев/.test(n)) return "shower";
   if (/верхни|антресол|навесн/.test(n)) return "wall_cabinet";
@@ -96,3 +101,14 @@ export function inferKind(name: string, z = 0, h = 0): string {
 
 export const FLOOR_TYPES: Record<string, string> = { wood: "Паркет/доска", laminate: "Ламинат", tile: "Плитка", carpet: "Ковролин", concrete: "Бетон/наливной", custom: "Своя текстура" };
 export const WALL_TYPES: Record<string, string> = { paint: "Краска", plaster: "Штукатурка", wallpaper: "Обои (полоса)", tile: "Плитка", custom: "Своя текстура" };
+
+/** Типоразмеры плитки «ШxВxшов» (мм) для выбора в 3D и для сметы. */
+export const TILE_SIZES: Record<string, string> = {
+  "600x600x3": "600×600, шов 3", "600x1200x2": "600×1200, шов 2", "300x600x2": "300×600, шов 2", "300x300x3": "300×300, шов 3",
+  "200x600x2": "200×600, шов 2", "200x200x2": "200×200, шов 2", "75x150x2": "75×150 «кабанчик», шов 2", "100x100x2": "100×100, шов 2",
+  "450x450x3": "450×450, шов 3", "800x800x2": "800×800, шов 2", "1200x600x2": "1200×600 (горизонтально), шов 2",
+};
+export function parseTile(v: string | undefined, def = "600x600x3"): { w: number; h: number; joint: number } {
+  const m = /^(\d+)x(\d+)x(\d+(?:\.\d+)?)$/.exec(v ?? "") ?? /^(\d+)x(\d+)x(\d+(?:\.\d+)?)$/.exec(def)!;
+  return { w: +m[1]!, h: +m[2]!, joint: +m[3]! };
+}

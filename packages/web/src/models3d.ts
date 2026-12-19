@@ -22,6 +22,37 @@ class B {
 const WHITE = () => mat("#f5f6f7", { rough: 0.25 }), STEEL = () => mat("#b9bec4", { rough: 0.3, metal: 0.8 }), DARK = () => mat("#1b1d20", { rough: 0.3, metal: 0.2 });
 const lighten = (c: string, k: number) => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
 
+
+/** Контур чаши в плане: сзади прямой, спереди закруглён. Длина l по Z (перед +Z), ширина w по X. */
+function bowlShape(w: number, l: number, inset = 0): THREE.Shape {
+  const hw = w / 2 - inset, back = -l / 2 + inset, front = l / 2 - inset, r = Math.min(hw, (front - back) * 0.62), sh = new THREE.Shape();
+  sh.moveTo(-hw, back); sh.lineTo(hw, back); sh.lineTo(hw, front - r); sh.absarc(0, front - r, hw, 0, Math.PI, false);
+  if (hw < r) sh.lineTo(-hw, front - r); sh.lineTo(-hw, back); return sh;
+}
+/** Выдавливание контура вверх: (x, z) в плане → объём высотой h, низ на y0. */
+function solid(shape: THREE.Shape, h: number, y0: number, m: THREE.Material, bevel = 0.012, hole?: THREE.Shape): THREE.Mesh {
+  if (hole) shape.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.001, h - bevel * 2), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 24 });
+  g.rotateX(-Math.PI / 2); // shape (x,y) → (x, 0, -y); depth → +Y
+  g.scale(1, 1, -1); // вернуть z вперёд (+Z)
+  for (const name of ["position", "normal", "uv"]) { // зеркало меняет обход треугольников — вернуть лицевую сторону наружу
+    const at = g.getAttribute(name) as THREE.BufferAttribute | undefined; if (!at) continue; const n2 = at.itemSize, arr = at.array as Float32Array;
+    for (let t = 0; t < at.count; t += 3) for (let k = 0; k < n2; k++) { const i1 = (t + 1) * n2 + k, i2 = (t + 2) * n2 + k, tmp = arr[i1]!; arr[i1] = arr[i2]!; arr[i2] = tmp; }
+    at.needsUpdate = true;
+  }
+  const me = new THREE.Mesh(g, m); me.position.y = y0 + bevel; me.castShadow = me.receiveShadow = true; return me;
+}
+const CHROME = () => mat("#d4d8dc", { rough: 0.12, metal: 1 });
+function mixer(b: B, x: number, y: number, z: number, tall = false) {
+  const c = CHROME(); b.cyl(0.016, 0.02, tall ? 0.22 : 0.1, x, y, z, c); b.cyl(0.011, 0.011, tall ? 0.12 : 0.1, x, y + (tall ? 0.22 : 0.09), z + (tall ? 0.06 : 0.05), c, "z"); b.cyl(0.011, 0.011, 0.03, x, y + (tall ? 0.2 : 0.07), z + (tall ? 0.115 : 0.095), c);
+  b.box(0.012, 0.012, 0.07, x, y + (tall ? 0.2 : 0.09), z - 0.04, c, 0.004);
+}
+function basin(b: B, w: number, d: number, y: number, h: number, cz: number, m: THREE.Material) {
+  b.g.add(solid(bowlShape(w, d, 0), h, y, m, 0.018)); // корпус
+  const hole = bowlShape(w - 0.08, d - 0.08, 0); const cav = solid(hole, 0.01, y + h - 0.004, mat("#dfe6ea", { rough: 0.05, metal: 0.1 }), 0, undefined); cav.position.z = cz; b.g.add(cav);
+  b.cyl(0.02, 0.02, 0.004, 0, y + h + 0.003, cz + d * 0.05, mat("#8a9096", { rough: 0.3, metal: 0.8 }));
+}
+
 function faucet(b: B, x: number, y: number, z: number) {
   const s = STEEL(); b.cyl(0.012, 0.014, 0.16, x, y, z, s); b.cyl(0.008, 0.008, 0.12, x, y + 0.16, z + 0.05, s, "z");
 }
@@ -154,20 +185,48 @@ export function buildModel(kind: string, W: number, D: number, H: number, color:
       b.cyl(0.01, 0.01, 0.4, -W / 2 + 0.08, 1.8, -D / 2 + 0.08, STEEL()); b.cyl(0.09, 0.09, 0.02, -W / 2 + 0.2, 2.2, -D / 2 + 0.2, STEEL());
       break;
     }
-    case "toilet": {
-      const w = WHITE();
-      b.box(0.36, 0.38, 0.17, 0, 0.4, -D / 2 + 0.1, w, 0.03);
-      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), w); bowl.scale.set(0.95, 0.8, 1.55); bowl.position.set(0, 0.25, 0.02); bowl.castShadow = true; b.g.add(bowl);
-      b.cyl(0.19, 0.19, 0.03, 0, 0.4, 0.07, mat("#f0f2f4", { rough: 0.35 }));
-      b.cyl(0.08, 0.1, 0.25, 0, 0, -0.05, w);
+    case "toilet": case "toilet_wall": {
+      const w = WHITE(), seat = mat("#fafafa", { rough: 0.2 }), wall = kind === "toilet_wall", bw = Math.min(W, 0.37), bl = Math.min(D - 0.08, wall ? 0.54 : 0.55);
+      const zc = -D / 2 + (wall ? 0.16 : 0.09) + bl / 2 + (wall ? 0.0 : 0.1);
+      if (wall) {
+        // инсталляция: короб, лицевая панель с клавишами смыва, подвесная чаша
+        const cH = Math.min(H, 1.15), cw = Math.max(W, 0.5);
+        b.box(cw, cH, 0.16, 0, 0, -D / 2 + 0.08, mat("#d9d4c8", { rough: 0.85 }), 0.004);
+        b.box(0.5, 0.32, 0.012, 0, 0.82, -D / 2 + 0.166, mat("#f3f3f1", { rough: 0.2 }), 0.004);
+        b.box(0.2, 0.09, 0.008, -0.1, 0.96, -D / 2 + 0.176, CHROME(), 0.004); b.box(0.2, 0.09, 0.008, 0.1, 0.96, -D / 2 + 0.176, CHROME(), 0.004);
+        const bowl = solid(bowlShape(bw, bl, 0), 0.2, 0.2, w, 0.03); bowl.position.z = zc + 0.03; b.g.add(bowl);
+        const ring = solid(bowlShape(bw - 0.04, bl - 0.04, 0), 0.012, 0.408, seat, 0.004, bowlShape(bw - 0.2, bl - 0.22, 0)); ring.position.z = zc + 0.03; b.g.add(ring);
+      } else {
+        // напольный: чаша на постаменте и бачок
+        b.box(0.24, 0.22, 0.3, 0, 0, -D / 2 + 0.3, w, 0.05); b.box(0.3, 0.03, 0.4, 0, 0, -D / 2 + 0.3, w, 0.012);
+        const bowl = solid(bowlShape(bw, bl, 0), 0.22, 0.18, w, 0.03); bowl.position.z = zc; b.g.add(bowl);
+        const ring2 = solid(bowlShape(bw - 0.01, bl - 0.01, 0), 0.025, 0.4, seat, 0.006, bowlShape(bw - 0.2, bl - 0.2, 0)); ring2.position.z = zc; b.g.add(ring2);
+        b.box(bw, 0.36, 0.17, 0, 0.4, -D / 2 + 0.1, w, 0.03); b.box(bw + 0.01, 0.022, 0.18, 0, 0.76, -D / 2 + 0.1, mat("#fbfbfb", { rough: 0.2 }), 0.008); b.cyl(0.022, 0.022, 0.02, 0, 0.782, -D / 2 + 0.1, CHROME());
+      }
       break;
     }
-    case "sink": {
-      const w = WHITE();
-      b.box(W, 0.12, D, 0, H - 0.12, 0, w, 0.04);
-      b.box(W - 0.14, 0.04, D - 0.14, 0, H - 0.05, 0.01, mat("#d9e2e8", { rough: 0.1 }), 0.04);
-      b.cyl(0.05, 0.07, H - 0.16, 0, 0, -D / 2 + 0.12, w);
-      faucet(b, 0, H, -D / 2 + 0.07);
+    case "sink_pedestal": case "sink_wall": case "sink": {
+      const w = WHITE(), ped = kind !== "sink_wall", bd = Math.min(D, 0.46), bh = 0.16;
+      const bw = Math.min(W, 0.65), by = H - bh;
+      const cz = -D / 2 + bd / 2 + 0.01;
+      const basinG = new B(); basin(basinG, bw, bd, by, bh, 0, w); basinG.g.position.z = cz; b.g.add(basinG.g);
+      if (ped) { b.cyl(0.07, 0.1, by - 0.01, 0, 0, -D / 2 + 0.14, w); b.box(0.2, 0.05, 0.02, 0, 0, -D / 2 + 0.11, w); }
+      else { b.cyl(0.02, 0.02, 0.2, -0.02, by - 0.35, -D / 2 + 0.08, CHROME(), "y", 12); b.cyl(0.03, 0.03, 0.12, 0, by - 0.16, -D / 2 + 0.1, CHROME(), "y", 12); b.cyl(0.015, 0.015, 0.2, 0, by - 0.16, -D / 2 + 0.17, CHROME(), "z", 12); }
+      mixer(b, 0, H, -D / 2 + 0.07);
+      break;
+    }
+    case "sink_vessel": case "sink_counter": {
+      const w = WHITE(), wood = mat(color, { rough: 0.45 }), vh = H - 0.14, vd = D, vw = W;
+      b.box(vw, vh - 0.04, vd - 0.02, 0, 0.12, 0, wood, 0.008); b.box(vw - 0.04, 0.1, vd - 0.06, 0, 0.02, -0.01, mat("#2b2b2b"));
+      b.box(vw / 2 - 0.015, vh - 0.1, 0.018, -vw / 4, 0.14, vd / 2 - 0.01, mat(lighten(color, 1.08), { rough: 0.4 }), 0.004); b.box(vw / 2 - 0.015, vh - 0.1, 0.018, vw / 4, 0.14, vd / 2 - 0.01, mat(lighten(color, 1.08), { rough: 0.4 }), 0.004);
+      b.box(0.14, 0.012, 0.012, -0.08, vh - 0.08, vd / 2 + 0.006, CHROME()); b.box(0.14, 0.012, 0.012, 0.08, vh - 0.08, vd / 2 + 0.006, CHROME());
+      b.box(vw + 0.02, 0.035, vd + 0.02, 0, vh - 0.0, 0, mat("#e8e5df", { rough: 0.25 }), 0.006);
+      if (kind === "sink_vessel") {
+        const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.21, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), w); bowl.scale.set(Math.min(1, (vw * 0.7) / 0.42), 0.55, 0.95); bowl.rotation.x = Math.PI; bowl.position.set(0, H - 0.0 + 0.115, 0.02); bowl.castShadow = true; b.g.add(bowl);
+        b.cyl(0.19 * Math.min(1, (vw * 0.7) / 0.42), 0.19, 0.012, 0, H + 0.11, 0.02, mat("#ffffff", { rough: 0.15 })); mixer(b, 0, H, -vd / 2 + 0.07, true);
+      } else {
+        const ib = new B(); basin(ib, Math.min(vw * 0.62, 0.5), vd * 0.6, H - 0.045, 0.045, 0, w); ib.g.position.z = 0.02; b.g.add(ib.g); mixer(b, 0, H, -vd / 2 + 0.06);
+      }
       break;
     }
     case "kitchen_sink": {

@@ -50,6 +50,9 @@ export const Room = z.object({
   floorType: z.string().optional(),
   floorColor: z.string().optional(),
   floorTexture: z.string().optional(),
+  /** Размер плитки пола «ШxВxшов» в мм, например 600x600x3. */
+  floorTile: z.string().optional(),
+  wallTile: z.string().optional(),
   wallType: z.string().optional(),
   wallColor: z.string().optional(),
   wallTexture: z.string().optional(),

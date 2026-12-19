@@ -1,8 +1,9 @@
+import { tileTexture } from "./textures.js";
 import { TEX_LIB, CAT_LABEL } from "./textureLib.js";
 import { thumb } from "./thumbs.js";
 import { mount3d, type View3D } from "./view3d.js";
 import {
-  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, WALL_TYPES, inferKind, BUILTIN_PRESETS, type Preset, CEILING_TYPES, lightingDevices, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
+  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, TILE_SIZES, WALL_TYPES, inferKind, BUILTIN_PRESETS, type Preset, CEILING_TYPES, lightingDevices, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
   rectCorners, snapPoint, DEVICE_INFO, frameText, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
 } from "@rpai/core";
 
@@ -33,6 +34,7 @@ let project: Project | null = null;
 let tool: Tool = "select";
 let mode3d = false;
 let v3d: View3D | null = null;
+(window as unknown as { __tile: (c: string, w: number, h: number, j: number) => string }).__tile = (c, w, h, j) => ((tileTexture(c, w, h, j).image as HTMLCanvasElement).toDataURL());
 (window as unknown as { __goto: (...a: number[]) => void }).__goto = (...a) => (v3d?.goto as (...x: number[]) => void)(...a);
 const st3 = { opacity: 1, heights: true, cables: true, furniture: true, pipes: true, ceilings: false, lights: false };
 let view = "finish";
@@ -568,7 +570,7 @@ function panel() {
     void send([{ op: "add", collection: "textures", element: { id, name: f.name, data } as never }, { op: "update", collection: c as never, id: eid, patch }], `текстура ${f.name}`);
   }));
 }
-const KINDS: Record<string, string> = { chair: "Стул", armchair: "Кресло", stool: "Табурет/барный стул", table_round: "Стол круглый", bookshelf: "Стеллаж", kitchen_hob: "Кухня: модуль с плитой", kitchen_sink: "Кухня: мойка", dishwasher: "Посудомоечная машина", bath: "Ванна", toilet: "Унитаз", sink: "Раковина", shower: "Душевая", radiator: "Радиатор", bed: "Кровать", sofa: "Диван", table: "Стол", desk: "Письменный стол", side_table: "Журнальный столик", nightstand: "Тумба", wardrobe: "Шкаф", kitchen_base: "Кухня, низ", wall_cabinet: "Кухня, верх / навесной", fridge: "Холодильник", oven: "Духовка", microwave: "СВЧ", hood: "Вытяжка", tv: "Телевизор", tv_stand: "ТВ-тумба", mirror: "Зеркало", pouf: "Пуф", washer: "Стиральная машина", box: "Простой ящик" };
+const KINDS: Record<string, string> = { toilet_wall: "Унитаз подвесной + инсталляция", sink_pedestal: "Раковина «тюльпан»", sink_wall: "Раковина подвесная", sink_vessel: "Тумба + накладная раковина", sink_counter: "Тумба + врезная раковина", chair: "Стул", armchair: "Кресло", stool: "Табурет/барный стул", table_round: "Стол круглый", bookshelf: "Стеллаж", kitchen_hob: "Кухня: модуль с плитой", kitchen_sink: "Кухня: мойка", dishwasher: "Посудомоечная машина", bath: "Ванна", toilet: "Унитаз", sink: "Раковина", shower: "Душевая", radiator: "Радиатор", bed: "Кровать", sofa: "Диван", table: "Стол", desk: "Письменный стол", side_table: "Журнальный столик", nightstand: "Тумба", wardrobe: "Шкаф", kitchen_base: "Кухня, низ", wall_cabinet: "Кухня, верх / навесной", fridge: "Холодильник", oven: "Духовка", microwave: "СВЧ", hood: "Вытяжка", tv: "Телевизор", tv_stand: "ТВ-тумба", mirror: "Зеркало", pouf: "Пуф", washer: "Стиральная машина", box: "Простой ящик" };
 function shrinkImage(f: File, max: number): Promise<string> {
   return new Promise((res, rej) => {
     const img = new Image(); const u = URL.createObjectURL(f);
@@ -582,8 +584,8 @@ function materialBlock(c: string, e: any): string {
   const color = (k: string, def: string, lbl: string) => `<div><label>${lbl}: <input type="color" data-m="${k}" value="${e[k] ?? def}"></label></div>`;
   const upl = (k: string, lbl: string) => `<div><label>${lbl}: <input type="file" accept="image/*" data-up="${k}" style="width:150px"></label>${e[k] ? " ✓ загружена" : ""}</div>`;
   if (c === "rooms") return `<h4>Материалы 3D</h4>
-    <div><b>Пол</b></div><div><select data-m="floorType">${opts(FLOOR_TYPES, e.floorType ?? "laminate")}${libOpts(["floor"], e.floorType ?? "")}</select></div>${color("floorColor", "#c8a27a", "Цвет пола")}${upl("floorTexture", "Своя текстура пола")}
-    <div style="margin-top:6px"><b>Стены</b></div><div><select data-m="wallType">${opts(WALL_TYPES, e.wallType ?? "paint")}${libOpts(["wall"], e.wallType ?? "")}</select></div>${color("wallColor", "#ece8df", "Цвет стен/обоев")}${upl("wallTexture", "Свои обои/текстура стен")}
+    <div><b>Пол</b></div><div><select data-m="floorType">${opts(FLOOR_TYPES, e.floorType ?? "laminate")}${libOpts(["floor"], e.floorType ?? "")}</select></div>${(e.floorType ?? "") === "tile" ? `<div>Плитка: <select data-m="floorTile">${opts(TILE_SIZES, e.floorTile ?? "600x600x3")}</select></div>` : ""}${color("floorColor", "#c8a27a", "Цвет пола")}${upl("floorTexture", "Своя текстура пола")}
+    <div style="margin-top:6px"><b>Стены</b></div><div><select data-m="wallType">${opts(WALL_TYPES, e.wallType ?? "paint")}${libOpts(["wall"], e.wallType ?? "")}</select></div>${(e.wallType ?? "") === "tile" ? `<div>Плитка: <select data-m="wallTile">${opts(TILE_SIZES, e.wallTile ?? "300x600x2")}</select></div>` : ""}${color("wallColor", "#ece8df", "Цвет стен/обоев")}${upl("wallTexture", "Свои обои/текстура стен")}
     <div style="margin-top:6px"><b>Потолок</b></div><div><select data-m="ceilingType">${opts(CEILING_TYPES, e.ceilingType ?? "paint")}</select></div>${color("ceilingColor", "#f7f7f4", "Цвет потолка")}`;
   if (c === "items") return `<h4>Вид и цвет в 3D</h4><div><select data-m="kind">${opts(KINDS, e.kind ?? inferKind(e.name, e.z, e.h))}</select></div>${color("color", "#cccccc", "Цвет")}<div>Материал: <select data-m="texture"><option value="">— цветом —</option>${libOpts(["fabric", "wood"], e.texture ?? "")}</select></div>${upl("texture", "Или своя текстура")}<div style="color:#777;font-size:11px">Фото-текстуры: ambientCG, CC0</div>`;
   return "";

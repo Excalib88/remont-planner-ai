@@ -78,3 +78,21 @@ export function libParams(id: string): { map: THREE.Texture; normalMap: THREE.Te
   }
   return { ...libCache.get(id)!, normalScale: new THREE.Vector2(0.8, 0.8) };
 }
+
+/** Плитка заданного размера (мм) со швом: в картинке 2×2 плитки с разным оттенком, повтор — ровно по их размеру в метрах. */
+export function tileTexture(color: string, w: number, h: number, joint: number): THREE.Texture {
+  const key = `t:${color}:${w}:${h}:${joint}`; if (cache.has(key)) return cache.get(key)!;
+  const cw = w + joint, ch = h + joint, k = Math.min(1, 900 / Math.max(cw, ch)), jpx = Math.max(3, Math.round(joint * k)), px = (v: number) => Math.max(1, Math.round(v * k));
+  const W = px(cw) * 2, H = px(ch) * 2;
+  const t = canvasTex(W, H, (g) => {
+    g.fillStyle = "#7f7b72"; g.fillRect(0, 0, W, H); // затирка
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+      const x = i * px(cw), y = j * px(ch), tw = px(cw) - jpx, th = px(ch) - jpx, j2 = jpx / 2;
+      const grd = g.createLinearGradient(x, y, x + tw, y + th); const base = shade(color, rnd(0.95, 1.04)); grd.addColorStop(0, shade(base, 1.04)); grd.addColorStop(1, shade(base, 0.96));
+      g.fillStyle = grd; g.fillRect(x + j2, y + j2, tw, th);
+      for (let n = 0; n < 40; n++) { g.fillStyle = `rgba(255,255,255,${rnd(0.02, 0.05)})`; g.fillRect(x + j2 + rnd(0, tw), y + j2 + rnd(0, th), rnd(2, 10), rnd(1, 4)); }
+      g.strokeStyle = "rgba(0,0,0,0.18)"; g.lineWidth = 1; g.strokeRect(x + j2 + 0.5, y + j2 + 0.5, tw - 1, th - 1);
+    }
+  }, [(2 * cw) / 1000, (2 * ch) / 1000]);
+  cache.set(key, t); return t;
+}

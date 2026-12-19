@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { buildModel, buildDevice, glbModel } from "./models3d.js";
-import { floorTexture, wallTexture, userTexture, libParams } from "./textures.js";
+import { floorTexture, wallTexture, userTexture, libParams, tileTexture } from "./textures.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { DEVICE_INFO, inferKind, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
+import { DEVICE_INFO, inferKind, parseTile, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
 
 const DEV_COLOR: Record<string, number> = {
   socket: 0xcc0000, socket2: 0xcc0000, switch: 0x0066cc, passthrough: 0x0066cc, tv: 0x880088, lan: 0x880088,
@@ -80,12 +80,12 @@ export function mount3d(host: HTMLElement): View3D {
         const type = r.floorType ?? (/ванн|санузел|туалет|wc/i.test(r.name) ? "tile" : "laminate");
         const col = r.floorColor ?? (type === "tile" ? "#d9dde0" : type === "carpet" ? "#9b9187" : type === "concrete" ? "#9a9a98" : "#c8a27a");
         const lib = type.startsWith("lib:") ? libParams(type.slice(4)) : null;
-        const map = lib ? null : type === "custom" ? tex(r.floorTexture) : floorTexture(type, col);
+        const ft = parseTile(r.floorTile), map = lib ? null : type === "custom" ? tex(r.floorTexture) : type === "tile" ? tileTexture(col, ft.w, ft.h, ft.joint) : floorTexture(type, col);
         const fm = new THREE.Mesh(g, S(map || lib ? 0xffffff : col, lib ? { ...lib, roughness: 1, side: THREE.DoubleSide } : { map, roughness: type === "tile" ? 0.25 : 0.55, side: THREE.DoubleSide }));
         fm.receiveShadow = true; fm.userData.floor = true; root.add(tag(fm, `${r.name}: пол`));
       }
       { // обшивка стен комнаты: цвет, обои, плитка — с вырезами под окна и двери
-        const wtype = r.wallType ?? "paint", wcol = r.wallColor ?? "#ece8df", wlib = wtype.startsWith("lib:") ? libParams(wtype.slice(4)) : null, map = wlib ? null : wtype === "custom" ? tex(r.wallTexture) : wallTexture(wtype, wcol);
+        const wtype = r.wallType ?? "paint", wcol = r.wallColor ?? "#ece8df", wlib = wtype.startsWith("lib:") ? libParams(wtype.slice(4)) : null, wt = parseTile(r.wallTile, "300x600x2"), map = wlib ? null : wtype === "custom" ? tex(r.wallTexture) : wtype === "tile" ? tileTexture(wcol, wt.w, wt.h, wt.joint) : wallTexture(wtype, wcol);
         const H = Math.max(...r.walls.map((id) => p.walls.find((w) => w.id === id)?.height ?? 2700), 2400);
         const o = r.outline, area = o.reduce((s2, q, i) => s2 + (q.x * o[(i + 1) % o.length]!.y - o[(i + 1) % o.length]!.x * q.y), 0);
         const mat = S(map || wlib ? 0xffffff : wcol, { ...(wlib ?? {}), map: wlib?.map ?? map, roughness: wlib ? 1 : wtype === "tile" ? 0.2 : 0.92, side: THREE.DoubleSide, transparent: opts.wallsOpacity < 1, opacity: opts.wallsOpacity, depthWrite: opts.wallsOpacity >= 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
@@ -174,7 +174,7 @@ export function mount3d(host: HTMLElement): View3D {
       const fx = FIXTURES[d.type];
       if (fx) {
         const b = fixtureBox(p, d); if (!b) continue;
-        if (p.items.some((it) => inferKind(it.name, it.z, it.h) === d.type && Math.hypot(it.pos.x - b.x, it.pos.y - b.y) < 900)) continue; // предмет плана уже рисует эту модель
+        if (p.items.some((it) => (it.kind ?? inferKind(it.name, it.z, it.h)).replace(/_(wall|pedestal|vessel|counter)$/, "") === d.type && Math.hypot(it.pos.x - b.x, it.pos.y - b.y) < 900)) continue; // предмет плана уже рисует эту модель
         const m = buildModel(d.type, b.w * M, b.d * M, b.h * M, fx.color);
         m.position.copy(P(b.x, b.y, b.z0)); m.rotation.y = -b.rot;
         root.add(tag(m, `${fx.name}${d.label ? ` · ${d.label}` : ""}`));
