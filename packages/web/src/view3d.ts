@@ -8,7 +8,7 @@ const DEV_COLOR: Record<string, number> = {
 };
 const CIRCUIT_COLORS = [0xe6194b, 0x3cb44b, 0x4363d8, 0xf58231, 0x911eb4, 0x008080, 0x9a6324, 0x800000, 0x808000, 0x000075];
 
-export interface View3D { walk(on?: boolean, at?: { x: number; z: number }): boolean; move(forward: number, right: number, fast?: boolean): void; zoom(k: number): void; turn(deg: number): void; top(): void; home(): void; update(p: Project): void; resize(): void; setOpts(o: Partial<Opts>): void; el: HTMLCanvasElement }
+export interface View3D { syncBtn(): void; fly(on?: boolean): boolean; isFlying(): boolean; move(forward: number, right: number, fast?: boolean): void; zoom(k: number): void; turn(deg: number): void; top(): void; home(): void; update(p: Project): void; resize(): void; setOpts(o: Partial<Opts>): void; el: HTMLCanvasElement }
 interface Opts { wallsOpacity: number; heights: boolean; cables: boolean; furniture: boolean }
 
 /** Проект (мм, Y вниз, Z вверх) → three (X, Y=вверх, Z=вниз по плану), единицы — метры. */
@@ -31,14 +31,14 @@ export function mount3d(host: HTMLElement): View3D {
   const tip = document.createElement("div");
   tip.style.cssText = "position:absolute;pointer-events:none;background:#000c;color:#fff;padding:2px 6px;font:12px Arial;border-radius:3px;display:none";
   host.appendChild(tip);
-  let wb!: HTMLButtonElement;
   const pad = document.createElement("div");
   pad.style.cssText = "position:absolute;left:10px;bottom:10px;display:grid;grid-template-columns:repeat(5,34px);gap:3px;font:16px Arial";
-  const btn = (t: string, title: string, f: () => void, col?: string, row?: string) => { const b = document.createElement("button"); b.textContent = t; b.title = title; b.style.cssText = `height:30px;${col ? `grid-column:${col};` : ""}${row ? `grid-row:${row};` : ""}`; let timer = 0; b.onpointerdown = () => { f(); if (t !== "🚶") timer = window.setInterval(f, 60); }; const stop = () => clearInterval(timer); if (t === "🚶") wb = b; b.onpointerup = b.onpointerleave = stop; pad.appendChild(b); return b; };
+  let fb!: HTMLButtonElement;
+  const btn = (t: string, title: string, f: () => void, col?: string, row?: string, once = false) => { const b = document.createElement("button"); b.textContent = t; b.title = title; b.style.cssText = `height:30px;${col ? `grid-column:${col};` : ""}${row ? `grid-row:${row};` : ""}`; let timer = 0; b.onpointerdown = () => { f(); if (!once) timer = window.setInterval(f, 60); }; const stop = () => clearInterval(timer); b.onpointerup = b.onpointerleave = stop; pad.appendChild(b); return b; };
   btn("↑", "Вперёд (стрелка вверх)", () => api.move(1, 0), "2", "1"); btn("↶", "Повернуть влево (Q)", () => api.turn(-3), "1", "1"); btn("↷", "Повернуть вправо (E)", () => api.turn(3), "3", "1");
   btn("←", "Влево (стрелка влево)", () => api.move(0, -1), "1", "2"); btn("↓", "Назад (стрелка вниз)", () => api.move(-1, 0), "2", "2"); btn("→", "Вправо (стрелка вправо)", () => api.move(0, 1), "3", "2");
   btn("＋", "Приблизить (+)", () => api.zoom(1.06), "4", "1"); btn("－", "Отдалить (−)", () => api.zoom(1 / 1.06), "4", "2");
-  btn("⬒", "Сверху", () => api.top(), "5", "1"); btn("⌂", "Сбросить камеру (Home)", () => api.home(), "5", "2");
+  fb = btn("🎮", "Полёт как в играх (F)", () => { const on = api.fly(); fb.style.background = on ? "#ffd54a" : ""; }, "5", "3", true); btn("⬒", "Сверху", () => api.top(), "5", "1"); btn("⌂", "Сбросить камеру (Home)", () => api.home(), "5", "2");
   host.appendChild(pad);
   const tag = (o: THREE.Object3D, t: string) => { o.userData.tip = t; return o; };
 
@@ -113,95 +113,81 @@ export function mount3d(host: HTMLElement): View3D {
   new ResizeObserver(() => resize()).observe(host);
   const flat = () => { const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; return f.lengthSq() < 1e-6 ? new THREE.Vector3(0, 0, -1) : f.normalize(); };
   let homePos: { p: THREE.Vector3; t: THREE.Vector3 } | null = null;
-  let walking = false, yaw = 0, pitch = 0;
-  const inPoly = (x: number, y: number, o: { x: number; y: number }[]) => { let c = false; for (let i = 0; i < o.length; i++) { const a = o[i]!, b = o[(i + 1) % o.length]!; if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
-  /** Точка в комнате: ближайшая к текущему центру обзора (ищем центр комнаты, лежащий внутри контура). */
-  const roomAt = () => {
-    const rooms = (last?.rooms ?? []).filter((r) => r.outline);
-    const tx = controls.target.x / M, ty = controls.target.z / M;
-    return rooms.find((r) => inPoly(tx, ty, r.outline!)) ?? rooms.map((r) => { const c = r.outline!.reduce((a, q) => ({ x: a.x + q.x / r.outline!.length, y: a.y + q.y / r.outline!.length }), { x: 0, y: 0 }); return { r, d: Math.hypot(c.x - tx, c.y - ty) }; }).sort((a, b) => a.d - b.d)[0]?.r;
-  };
-  const spawnPoint = () => {
-    const r = roomAt();
-    if (!r?.outline) return { x: controls.target.x, z: controls.target.z };
-    // центр ограничивающего прямоугольника, если внутри; иначе первая вершина, сдвинутая к центру масс
-    const xs = r.outline.map((q) => q.x), ys = r.outline.map((q) => q.y);
-    let cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    if (!inPoly(cx, cy, r.outline)) { const q = r.outline[0]!; const g = r.outline.reduce((a, p) => ({ x: a.x + p.x / r.outline!.length, y: a.y + p.y / r.outline!.length }), { x: 0, y: 0 }); cx = q.x + (g.x - q.x) * 0.5; cy = q.y + (g.y - q.y) * 0.5; }
-    return { x: cx * M, z: cy * M };
-  };
-  const farthestCorner = (from: { x: number; z: number }) => {
-    const r = roomAt(); if (!r?.outline) return null;
-    return r.outline.map((q) => ({ x: q.x * M, z: q.y * M })).sort((a, b) => Math.hypot(b.x - from.x, b.z - from.z) - Math.hypot(a.x - from.x, a.z - from.z))[0] ?? null;
-  };
-  const applyLook = () => {
-    const f = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-    camera.lookAt(camera.position.clone().add(f));
+  // ---- свободный полёт как в играх (CS): мышь — взгляд, WASD — лететь туда, куда смотришь ----
+  let flying = false, yaw = 0, pitch = 0, speed = 4; // speed, м/с
+  const keys = new Set<string>();
+  const dirOf = () => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  const applyLook = () => camera.lookAt(camera.position.clone().add(dirOf()));
+  const canvas = renderer.domElement;
+  const hint = document.createElement("div");
+  hint.style.cssText = "position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#000b;color:#fff;padding:6px 12px;border-radius:4px;font:13px Arial;pointer-events:none;display:none;text-align:center;width:max-content;max-width:90%";
+  host.appendChild(hint);
+  const showHint = () => {
+    hint.style.display = flying ? "block" : "none";
+    hint.innerHTML = "<b>зажмите правую кнопку мыши</b> и двигайте — смотреть · W A S D / стрелки — лететь туда, куда смотрите · Пробел — вверх · C — вниз · Shift — быстро · колесо — скорость";
   };
   const api = {
-    walk(on?: boolean, at?: { x: number; z: number }) {
-      const want = on ?? !walking;
-      if (want && walking && at) { camera.position.set(at.x, 1.6, at.z); applyLook(); return true; }
-      if (want === walking) return walking;
-      walking = want; controls.enabled = !walking;
-      if (walking) {
-        const f = flat(); yaw = Math.atan2(f.x, -f.z); pitch = 0;
-        const spawn = at ?? spawnPoint();
-        // смотрим в сторону самой дальней стены комнаты, чтобы сразу было что видеть
-        camera.position.set(spawn.x, 1.6, spawn.z);
-        if (!at) { const far = farthestCorner(spawn); if (far) yaw = Math.atan2(far.x - spawn.x, -(far.z - spawn.z)); }
-        applyLook();
+    isFlying: () => flying,
+    syncBtn() { fb.style.background = flying ? "#ffd54a" : ""; },
+    fly(on?: boolean) {
+      const want = on ?? !flying;
+      if (want === flying) return flying;
+      flying = want; controls.enabled = !flying; keys.clear();
+      if (flying) {
+        const d = new THREE.Vector3(); camera.getWorldDirection(d);
+        yaw = Math.atan2(d.x, -d.z); pitch = Math.asin(Math.max(-1, Math.min(1, d.y)));
       } else {
-        const f = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
-        controls.target.copy(camera.position).add(f.multiplyScalar(4)).setY(1); camera.position.y = 6; camera.fov = 50; camera.updateProjectionMatrix();
+        const d = dirOf(); controls.target.copy(camera.position).add(d.multiplyScalar(Math.max(3, camera.position.y * 1.2))); camera.fov = 50; camera.updateProjectionMatrix();
       }
-      return walking;
+      showHint(); api.syncBtn();
+      return flying;
     },
     move(forward: number, right: number, fast = false) {
-      if (walking) { // идём туда, куда смотрим (по горизонтали)
-        const step = 0.08 * (fast ? 3 : 1);
-        const f = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw)), r = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
-        camera.position.add(f.multiplyScalar(forward * step)).add(r.multiplyScalar(right * step)); applyLook(); return;
-      }
       const dist = camera.position.distanceTo(controls.target);
-      const step = Math.max(0.15, dist * 0.06) * (fast ? 3 : 1);
-      // летим туда, куда смотрим (с учётом наклона взгляда), шаг вбок — перпендикулярно взгляду
-      const f = new THREE.Vector3(); camera.getWorldDirection(f);
+      const step = flying ? 0.25 * (fast ? 3 : 1) : Math.max(0.15, dist * 0.06) * (fast ? 3 : 1);
+      const f = flying ? dirOf() : (() => { const v = new THREE.Vector3(); camera.getWorldDirection(v); return v; })();
       const r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
       const d = f.multiplyScalar(forward * step).add(r.multiplyScalar(right * step));
-      camera.position.add(d); controls.target.add(d);
+      camera.position.add(d); if (!flying) controls.target.add(d); else applyLook();
     },
     zoom(k: number) { // k>1 — приблизить
-      if (walking) { camera.fov = Math.max(15, Math.min(100, camera.fov / k)); camera.updateProjectionMatrix(); return; }
+      if (flying) { camera.fov = Math.max(15, Math.min(100, camera.fov / k)); camera.updateProjectionMatrix(); return; }
       const off = camera.position.clone().sub(controls.target);
       const len = Math.max(0.5, Math.min(80, off.length() / k));
       camera.position.copy(controls.target).add(off.setLength(len));
     },
     turn(deg: number) {
-      if (walking) { yaw += (deg * Math.PI) / 180; applyLook(); return; }
+      if (flying) { yaw += (deg * Math.PI) / 180; applyLook(); return; }
       const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(new THREE.Vector3(0, 1, 0), (deg * Math.PI) / 180);
       camera.position.copy(controls.target).add(off);
     },
-    top() { if (walking) api.walk(false); const l = camera.position.distanceTo(controls.target); camera.position.set(controls.target.x, controls.target.y + l, controls.target.z + 0.01); },
-    home() { if (walking) api.walk(false); camera.fov = 50; camera.updateProjectionMatrix(); if (homePos) { camera.position.copy(homePos.p); controls.target.copy(homePos.t); } },
+    top() { if (flying) api.fly(false); const l = camera.position.distanceTo(controls.target); camera.position.set(controls.target.x, controls.target.y + l, controls.target.z + 0.01); },
+    home() { if (flying) api.fly(false); camera.fov = 50; camera.updateProjectionMatrix(); if (homePos) { camera.position.copy(homePos.p); controls.target.copy(homePos.t); } },
   };
-  // двойной клик по полу — встать сюда и идти от первого лица
-  renderer.domElement.addEventListener("dblclick", (e) => {
-    const r = renderer.domElement.getBoundingClientRect();
-    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(mouse, camera);
-    const hit = ray.intersectObjects(root.children, false).find((h) => h.object.userData.floor);
-    if (hit) api.walk(true, { x: hit.point.x, z: hit.point.z });
+  // взгляд — только пока зажата правая кнопка мыши (как в редакторах игровых движков)
+  let looking = false;
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  canvas.addEventListener("pointerdown", (e) => { if (flying && e.button === 2) { looking = true; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = "grabbing"; } });
+  canvas.addEventListener("pointerup", (e) => { if (e.button === 2 && looking) { looking = false; canvas.style.cursor = ""; } });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!flying || !looking) return;
+    yaw += e.movementX * 0.0035; pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * 0.0035)); applyLook();
   });
-  // осмотр мышью в режиме ходьбы
-  let look: { x: number; y: number } | null = null;
-  renderer.domElement.addEventListener("pointerdown", (e) => { if (walking) { look = { x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); } });
-  renderer.domElement.addEventListener("pointerup", () => (look = null));
-  renderer.domElement.addEventListener("pointermove", (e) => {
-    if (!walking || !look) return;
-    yaw += (e.clientX - look.x) * 0.004; pitch = Math.max(-1.4, Math.min(1.4, pitch - (e.clientY - look.y) * 0.004)); look = { x: e.clientX, y: e.clientY }; applyLook();
-  });
-  const loop = () => { requestAnimationFrame(loop); if (host.offsetParent) { controls.update(); renderer.render(scene, camera); } };
+  canvas.addEventListener("wheel", (e) => { if (!flying) return; e.preventDefault(); speed = Math.max(0.5, Math.min(30, speed * (e.deltaY < 0 ? 1.2 : 1 / 1.2))); hint.textContent = `скорость ${speed.toFixed(1)} м/с`; setTimeout(showHint, 800); }, { passive: false });
+  const KEYMAP: Record<string, string> = { KeyW: "f", ArrowUp: "f", KeyS: "b", ArrowDown: "b", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r", Space: "u", KeyC: "d", ControlLeft: "d", ShiftLeft: "fast", ShiftRight: "fast" };
+  window.addEventListener("keydown", (e) => { if (flying && host.offsetParent && KEYMAP[e.code]) { keys.add(KEYMAP[e.code]!); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  window.addEventListener("keyup", (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]!); }, true);
+  let lastT = performance.now();
+  const tick = () => {
+    const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+    if (!flying || !keys.size) return;
+    const v = speed * (keys.has("fast") ? 3 : 1) * dt, f = dirOf(), r = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+    const d = new THREE.Vector3();
+    if (keys.has("f")) d.add(f); if (keys.has("b")) d.addScaledVector(f, -1); if (keys.has("r")) d.add(r); if (keys.has("l")) d.addScaledVector(r, -1);
+    if (keys.has("u")) d.y += 1; if (keys.has("d")) d.y -= 1;
+    if (d.lengthSq() > 0) { camera.position.addScaledVector(d.normalize(), v); applyLook(); }
+  };
+  const loop = () => { requestAnimationFrame(loop); if (host.offsetParent) { tick(); if (!flying) controls.update(); renderer.render(scene, camera); } };
   loop();
   return {
     el: renderer.domElement, resize, ...api,

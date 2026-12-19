@@ -296,7 +296,7 @@ window.addEventListener("keydown", (e) => {
     const map: Record<string, () => void> = {
       w: () => v3d!.move(1, 0, f), W: () => v3d!.move(1, 0, f), s: () => v3d!.move(-1, 0, f), S: () => v3d!.move(-1, 0, f),
       a: () => v3d!.move(0, -1, f), A: () => v3d!.move(0, -1, f), d: () => v3d!.move(0, 1, f), D: () => v3d!.move(0, 1, f),
-      g: () => v3d!.walk(), G: () => v3d!.walk(),
+      f: () => v3d!.fly(), F: () => v3d!.fly(),
       ArrowUp: () => v3d!.move(1, 0, f), ArrowDown: () => v3d!.move(-1, 0, f), ArrowLeft: () => v3d!.move(0, -1, f), ArrowRight: () => v3d!.move(0, 1, f),
       q: () => v3d!.turn(-4), Q: () => v3d!.turn(-4), e: () => v3d!.turn(4), E: () => v3d!.turn(4),
       "+": () => v3d!.zoom(1.12), "=": () => v3d!.zoom(1.12), "-": () => v3d!.zoom(1 / 1.12), _: () => v3d!.zoom(1 / 1.12),
@@ -328,7 +328,8 @@ function del() {
 function toggle3d() {
   mode3d = !mode3d;
   const host = $<HTMLElement>("#v3"); host.style.display = mode3d ? "block" : "none"; svg.style.display = mode3d ? "none" : "block";
-  if (mode3d) { if (!v3d) v3d = mount3d(host); v3d.resize(); if (project) v3d.update(project); }
+  if (mode3d) { const first = !v3d; if (!v3d) v3d = mount3d(host); v3d.resize(); if (project) v3d.update(project); if (first) v3d.fly(true); }
+  else v3d?.fly(false);
   bar();
 }
 function routeAll() {
@@ -380,7 +381,7 @@ function bar() {
     <span class="sep"></span>
     <button id="und">↶</button><button id="red">↷</button><button id="fit">Вписать</button>
     <span class="sep"></span>
-    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<span style="color:#ffd54a">мышь — вращать, колесо — масштаб, ПКМ — сдвиг; стрелки/WASD — лететь туда, куда смотрите; Q/E — повернуть; +/− — масштаб; Shift — быстро; Home — сброс</span><label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label>` : ""}<button id="rt">Проложить кабели</button><button id="bm">Ведомость</button><span id="tot"></span>
+    <span class="sep"></span><button id="m3" class="${mode3d ? "on" : ""}">3D</button>${mode3d ? `<span style="color:#ffd54a">3D: полёт как в играх (F или 🎮 — вкл/выкл): зажать ПКМ и двигать мышь — смотреть, WASD — лететь туда, куда смотрите, Пробел/C — вверх/вниз, Shift — быстро, колесо — скорость. Без полёта: мышь — вращать, колесо — масштаб, ПКМ — сдвиг</span><label>стены <input id="w3" type="range" min="0.1" max="1" step="0.1" value="${st3.opacity}" style="width:60px"></label><label><input id="h3" type="checkbox" ${st3.heights ? "checked" : ""}> высоты</label><label><input id="c3" type="checkbox" ${st3.cables ? "checked" : ""}> кабели</label><label><input id="f3" type="checkbox" ${st3.furniture ? "checked" : ""}> мебель</label>` : ""}<button id="rt">Проложить кабели</button><button id="bm">Ведомость</button><span id="tot"></span>
     <label>Подложка <input id="uf" type="file" accept="image/*"></label>
     <label>прозр. <input id="uo" type="range" min="0.1" max="1" step="0.05" value="${st.underlayOpacity}" style="width:70px"></label>
     <label><input id="us" type="checkbox" ${st.showUnder ? "checked" : ""}> показать</label>`;
