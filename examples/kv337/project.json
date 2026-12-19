@@ -719,18 +719,6 @@
    "room": "kg"
   },
   {
-   "id": "o3",
-   "level": "L1",
-   "stage": "existing",
-   "wall": "w8",
-   "kind": "passage",
-   "offset": 2100,
-   "width": 800,
-   "height": 2100,
-   "sill": 0,
-   "room": "kg"
-  },
-  {
    "id": "o4",
    "level": "L1",
    "stage": "existing",
@@ -768,30 +756,6 @@
    "room": "art"
   },
   {
-   "id": "o7",
-   "level": "L1",
-   "stage": "existing",
-   "wall": "w13",
-   "kind": "passage",
-   "offset": 900,
-   "width": 800,
-   "height": 2100,
-   "sill": 0,
-   "room": "wcm"
-  },
-  {
-   "id": "o8",
-   "level": "L1",
-   "stage": "existing",
-   "wall": "w40",
-   "kind": "passage",
-   "offset": 0,
-   "width": 1250,
-   "height": 2700,
-   "sill": 0,
-   "room": "hall"
-  },
-  {
    "id": "o9",
    "level": "L1",
    "stage": "existing",
@@ -818,18 +782,6 @@
    "room": "hall"
   },
   {
-   "id": "o11",
-   "level": "L1",
-   "stage": "existing",
-   "wall": "w19",
-   "kind": "passage",
-   "offset": 100,
-   "width": 800,
-   "height": 2100,
-   "sill": 0,
-   "room": "hall"
-  },
-  {
    "id": "o12",
    "level": "L1",
    "stage": "existing",
@@ -841,18 +793,6 @@
    "sill": 0,
    "hinge": "start",
    "room": "hall"
-  },
-  {
-   "id": "o13",
-   "level": "L1",
-   "stage": "existing",
-   "wall": "w14",
-   "kind": "passage",
-   "offset": 750,
-   "width": 800,
-   "height": 2100,
-   "sill": 0,
-   "room": "wcd"
   },
   {
    "id": "o14",
@@ -868,18 +808,6 @@
    "room": "gdr"
   },
   {
-   "id": "o15",
-   "level": "L1",
-   "stage": "existing",
-   "wall": "w20",
-   "kind": "passage",
-   "offset": 150,
-   "width": 800,
-   "height": 2100,
-   "sill": 0,
-   "room": "gdr"
-  },
-  {
    "id": "o16",
    "level": "L1",
    "stage": "existing",
@@ -890,30 +818,6 @@
    "height": 2700,
    "sill": 0,
    "room": "gdr"
-  },
-  {
-   "id": "o17",
-   "level": "L1",
-   "stage": "existing",
-   "wall": "w21",
-   "kind": "passage",
-   "offset": 1650,
-   "width": 1220,
-   "height": 2700,
-   "sill": 0,
-   "room": "mst"
-  },
-  {
-   "id": "o18",
-   "level": "L1",
-   "stage": "existing",
-   "wall": "w23",
-   "kind": "passage",
-   "offset": 1720,
-   "width": 750,
-   "height": 2100,
-   "sill": 0,
-   "room": "mst"
   },
   {
    "id": "o19",
@@ -938,18 +842,6 @@
    "height": 2100,
    "sill": 0,
    "hinge": "start",
-   "room": "amal"
-  },
-  {
-   "id": "o21",
-   "level": "L1",
-   "stage": "existing",
-   "wall": "w24",
-   "kind": "passage",
-   "offset": 520,
-   "width": 800,
-   "height": 2100,
-   "sill": 0,
    "room": "amal"
   },
   {

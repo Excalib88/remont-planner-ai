@@ -49,3 +49,14 @@ describe("экспорт для внешних инструментов", () => 
     expect((d.match(/\n(LINE|LWPOLYLINE|POLYLINE)\r?\n/g) ?? []).length).toBeGreaterThan(20);
   });
 });
+
+describe("данные: проёмы не дублируются", () => {
+  it("в демо нет двух проёмов с одинаковыми стеной, отступом и шириной", () => {
+    const p = load(), keys = p.openings.map((o) => `${o.wall}|${o.offset}|${o.width}`);
+    const dup = keys.filter((k, i) => keys.indexOf(k) !== i); expect(dup).toEqual([]);
+  });
+  it("проёмы на одной стене не перекрываются", () => {
+    const p = load();
+    for (const w of p.walls) { const os = p.openings.filter((o) => o.wall === w.id).sort((a, b) => a.offset - b.offset); for (let i = 1; i < os.length; i++) expect(os[i - 1]!.offset + os[i - 1]!.width, `${os[i - 1]!.id}/${os[i]!.id}`).toBeLessThanOrEqual(os[i]!.offset); }
+  });
+});
