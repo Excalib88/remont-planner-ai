@@ -8,7 +8,7 @@ const DEV_COLOR: Record<string, number> = {
 };
 const CIRCUIT_COLORS = [0xe6194b, 0x3cb44b, 0x4363d8, 0xf58231, 0x911eb4, 0x008080, 0x9a6324, 0x800000, 0x808000, 0x000075];
 
-export interface View3D { walk(on?: boolean): boolean; move(forward: number, right: number, fast?: boolean): void; zoom(k: number): void; turn(deg: number): void; top(): void; home(): void; update(p: Project): void; resize(): void; setOpts(o: Partial<Opts>): void; el: HTMLCanvasElement }
+export interface View3D { walk(on?: boolean, at?: { x: number; z: number }): boolean; move(forward: number, right: number, fast?: boolean): void; zoom(k: number): void; turn(deg: number): void; top(): void; home(): void; update(p: Project): void; resize(): void; setOpts(o: Partial<Opts>): void; el: HTMLCanvasElement }
 interface Opts { wallsOpacity: number; heights: boolean; cables: boolean; furniture: boolean }
 
 /** Проект (мм, Y вниз, Z вверх) → three (X, Y=вверх, Z=вниз по плану), единицы — метры. */
@@ -38,15 +38,15 @@ export function mount3d(host: HTMLElement): View3D {
   btn("↑", "Вперёд (стрелка вверх)", () => api.move(1, 0), "2", "1"); btn("↶", "Повернуть влево (Q)", () => api.turn(-3), "1", "1"); btn("↷", "Повернуть вправо (E)", () => api.turn(3), "3", "1");
   btn("←", "Влево (стрелка влево)", () => api.move(0, -1), "1", "2"); btn("↓", "Назад (стрелка вниз)", () => api.move(-1, 0), "2", "2"); btn("→", "Вправо (стрелка вправо)", () => api.move(0, 1), "3", "2");
   btn("＋", "Приблизить (+)", () => api.zoom(1.06), "4", "1"); btn("－", "Отдалить (−)", () => api.zoom(1 / 1.06), "4", "2");
-  btn("🚶", "Ходьба: идти туда, куда смотрите (мышь — осмотр, стрелки/WASD — ходить)", () => { const on = api.walk(); wb.style.background = on ? "#ffd54a" : ""; }, "5", "3"); btn("⬒", "Сверху", () => api.top(), "5", "1"); btn("⌂", "Сбросить камеру (Home)", () => api.home(), "5", "2");
+  btn("⬒", "Сверху", () => api.top(), "5", "1"); btn("⌂", "Сбросить камеру (Home)", () => api.home(), "5", "2");
   host.appendChild(pad);
   const tag = (o: THREE.Object3D, t: string) => { o.userData.tip = t; return o; };
 
   const sprite = (text: string) => {
     const c = document.createElement("canvas"); c.width = 128; c.height = 48;
     const x = c.getContext("2d")!; x.fillStyle = "#fffd"; x.fillRect(0, 0, 128, 48); x.fillStyle = "#000"; x.font = "bold 30px Arial"; x.textAlign = "center"; x.fillText(text, 64, 35);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
-    s.scale.set(0.5, 0.19, 1); return s;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: true }));
+    s.scale.set(0.26, 0.1, 1); return s;
   };
   const P = (x: number, y: number, z: number) => new THREE.Vector3(x * M, z * M, y * M);
 
@@ -59,7 +59,7 @@ export function mount3d(host: HTMLElement): View3D {
       if (!r.outline) continue;
       const shape = new THREE.Shape(r.outline.map((q) => new THREE.Vector2(q.x * M, q.y * M)));
       const g = new THREE.ShapeGeometry(shape); g.rotateX(Math.PI / 2); // (x,y)->(x,0,y)
-      root.add(tag(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xc9a27e, side: THREE.DoubleSide })), r.name));
+      { const fm = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xc9a27e, side: THREE.DoubleSide })); fm.userData.floor = true; root.add(tag(fm, r.name)); }
     }
     for (const w of p.walls) {
       for (const b of wallBoxes(p, w)) {
@@ -114,18 +114,42 @@ export function mount3d(host: HTMLElement): View3D {
   const flat = () => { const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; return f.lengthSq() < 1e-6 ? new THREE.Vector3(0, 0, -1) : f.normalize(); };
   let homePos: { p: THREE.Vector3; t: THREE.Vector3 } | null = null;
   let walking = false, yaw = 0, pitch = 0;
+  const inPoly = (x: number, y: number, o: { x: number; y: number }[]) => { let c = false; for (let i = 0; i < o.length; i++) { const a = o[i]!, b = o[(i + 1) % o.length]!; if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
+  /** Точка в комнате: ближайшая к текущему центру обзора (ищем центр комнаты, лежащий внутри контура). */
+  const roomAt = () => {
+    const rooms = (last?.rooms ?? []).filter((r) => r.outline);
+    const tx = controls.target.x / M, ty = controls.target.z / M;
+    return rooms.find((r) => inPoly(tx, ty, r.outline!)) ?? rooms.map((r) => { const c = r.outline!.reduce((a, q) => ({ x: a.x + q.x / r.outline!.length, y: a.y + q.y / r.outline!.length }), { x: 0, y: 0 }); return { r, d: Math.hypot(c.x - tx, c.y - ty) }; }).sort((a, b) => a.d - b.d)[0]?.r;
+  };
+  const spawnPoint = () => {
+    const r = roomAt();
+    if (!r?.outline) return { x: controls.target.x, z: controls.target.z };
+    // центр ограничивающего прямоугольника, если внутри; иначе первая вершина, сдвинутая к центру масс
+    const xs = r.outline.map((q) => q.x), ys = r.outline.map((q) => q.y);
+    let cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    if (!inPoly(cx, cy, r.outline)) { const q = r.outline[0]!; const g = r.outline.reduce((a, p) => ({ x: a.x + p.x / r.outline!.length, y: a.y + p.y / r.outline!.length }), { x: 0, y: 0 }); cx = q.x + (g.x - q.x) * 0.5; cy = q.y + (g.y - q.y) * 0.5; }
+    return { x: cx * M, z: cy * M };
+  };
+  const farthestCorner = (from: { x: number; z: number }) => {
+    const r = roomAt(); if (!r?.outline) return null;
+    return r.outline.map((q) => ({ x: q.x * M, z: q.y * M })).sort((a, b) => Math.hypot(b.x - from.x, b.z - from.z) - Math.hypot(a.x - from.x, a.z - from.z))[0] ?? null;
+  };
   const applyLook = () => {
     const f = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     camera.lookAt(camera.position.clone().add(f));
   };
   const api = {
-    walk(on?: boolean) {
+    walk(on?: boolean, at?: { x: number; z: number }) {
       const want = on ?? !walking;
+      if (want && walking && at) { camera.position.set(at.x, 1.6, at.z); applyLook(); return true; }
       if (want === walking) return walking;
       walking = want; controls.enabled = !walking;
       if (walking) {
         const f = flat(); yaw = Math.atan2(f.x, -f.z); pitch = 0;
-        camera.position.set(controls.target.x, 1.6, controls.target.z);
+        const spawn = at ?? spawnPoint();
+        // смотрим в сторону самой дальней стены комнаты, чтобы сразу было что видеть
+        camera.position.set(spawn.x, 1.6, spawn.z);
+        if (!at) { const far = farthestCorner(spawn); if (far) yaw = Math.atan2(far.x - spawn.x, -(far.z - spawn.z)); }
         applyLook();
       } else {
         const f = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
@@ -141,7 +165,9 @@ export function mount3d(host: HTMLElement): View3D {
       }
       const dist = camera.position.distanceTo(controls.target);
       const step = Math.max(0.15, dist * 0.06) * (fast ? 3 : 1);
-      const f = flat(), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0));
+      // летим туда, куда смотрим (с учётом наклона взгляда), шаг вбок — перпендикулярно взгляду
+      const f = new THREE.Vector3(); camera.getWorldDirection(f);
+      const r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
       const d = f.multiplyScalar(forward * step).add(r.multiplyScalar(right * step));
       camera.position.add(d); controls.target.add(d);
     },
@@ -159,6 +185,14 @@ export function mount3d(host: HTMLElement): View3D {
     top() { if (walking) api.walk(false); const l = camera.position.distanceTo(controls.target); camera.position.set(controls.target.x, controls.target.y + l, controls.target.z + 0.01); },
     home() { if (walking) api.walk(false); camera.fov = 50; camera.updateProjectionMatrix(); if (homePos) { camera.position.copy(homePos.p); controls.target.copy(homePos.t); } },
   };
+  // двойной клик по полу — встать сюда и идти от первого лица
+  renderer.domElement.addEventListener("dblclick", (e) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, camera);
+    const hit = ray.intersectObjects(root.children, false).find((h) => h.object.userData.floor);
+    if (hit) api.walk(true, { x: hit.point.x, z: hit.point.z });
+  });
   // осмотр мышью в режиме ходьбы
   let look: { x: number; y: number } | null = null;
   renderer.domElement.addEventListener("pointerdown", (e) => { if (walking) { look = { x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); } });
