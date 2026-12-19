@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { buildModel, buildDevice, glbModel } from "./models3d.js";
+import { buildModel, buildDevice, buildDoor, glbModel } from "./models3d.js";
 import { floorTexture, wallTexture, userTexture, libParams, tileTexture } from "./textures.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { DEVICE_INFO, inferKind, parseTile, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
@@ -17,6 +17,23 @@ interface Opts { wallsOpacity: number; heights: boolean; cables: boolean; furnit
 /** Проект (мм, Y вниз, Z вверх) → three (X, Y=вверх, Z=вниз по плану), единицы — метры. */
 const M = 0.001;
 const KIND_COLOR: Record<string, string> = { bed: "#a9bdd1", sofa: "#8fa6bd", wardrobe: "#e9e4da", kitchen_base: "#f3f1ec", wall_cabinet: "#f3f1ec", table: "#b58a5b", desk: "#b58a5b", side_table: "#c9a275", nightstand: "#d8c3a5", tv_stand: "#8a6a4a", pouf: "#c47a5a", swing: "#7aa37a", ladder: "#c9a275" };
+/** Профиль плинтуса: точки (от стены, вверх) в метрах. */
+function skirtProfile(type: string): [number, number][] {
+  switch (type) {
+    case "flat60": return [[0, 0], [0.012, 0], [0.012, 0.06], [0, 0.06]];
+    case "classic": return [[0, 0], [0.018, 0], [0.018, 0.07], [0.014, 0.078], [0.01, 0.092], [0.004, 0.1], [0, 0.1]];
+    case "tall": return [[0, 0], [0.02, 0], [0.02, 0.085], [0.017, 0.093], [0.017, 0.101], [0.011, 0.108], [0.006, 0.117], [0, 0.12]];
+    case "modern": return [[0, 0], [0.01, 0], [0.01, 0.04], [0, 0.04]];
+    case "shadow": return [[0, 0], [0.014, 0], [0.014, 0.018], [0.004, 0.018], [0.004, 0.046], [0.014, 0.046], [0.014, 0.06], [0, 0.06]];
+    case "cable": return [[0, 0], [0.02, 0], [0.02, 0.048], [0.018, 0.05], [0.02, 0.052], [0.02, 0.066], [0.016, 0.07], [0, 0.07]];
+    default: return [[0, 0], [0.014, 0], [0.014, 0.076], [0.011, 0.08], [0, 0.08]]; // flat80
+  }
+}
+function skirtGeo(pts: [number, number][], len: number, areaPos: boolean): THREE.BufferGeometry {
+  const sh = new THREE.Shape(pts.map(([o, y]) => new THREE.Vector2(areaPos ? o : -o, y)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.rotateY(Math.PI / 2); return g;
+}
+
 export function mount3d(host: HTMLElement): View3D {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -111,8 +128,14 @@ export function mount3d(host: HTMLElement): View3D {
           mesh.rotation.y = -Math.atan2(dy, dx); mesh.position.copy(P(a.x + nx * 3, a.y + ny * 3, 0));
           root.add(tag(mesh, `${r.name}: стены`));
           // плинтус
-          const base = S(0xf4f2ec, { roughness: 0.5 }); let cur = 0;
-          for (const [lo, hi] of [...cuts].sort((x, y) => x[0] - y[0]).concat([[L, L]])) { if (lo - cur > 60) { const bx = new THREE.Mesh(new THREE.BoxGeometry((lo - cur) * M, 0.08, 0.012), base); bx.castShadow = bx.receiveShadow = true; bx.position.copy(P(a.x + dx * (cur + lo) / 2 + nx * 8, a.y + dy * (cur + lo) / 2 + ny * 8, 40)); bx.rotation.y = -Math.atan2(dy, dx); root.add(bx); } cur = Math.max(cur, hi); }
+          const bt = r.baseType ?? "flat80", prof = bt === "none" ? null : skirtProfile(bt), base = S(r.baseColor ?? (bt === "shadow" ? "#b9bec4" : "#f4f2ec"), { roughness: bt === "shadow" ? 0.3 : 0.5, metalness: bt === "shadow" ? 0.8 : 0, side: THREE.DoubleSide }); let cur = 0;
+          if (prof) for (const [lo, hi] of [...cuts].sort((x, y) => x[0] - y[0]).concat([[L, L]])) {
+            if (lo - cur > 60) {
+              const g3 = skirtGeo(prof, (lo - cur) * M, area > 0), bx = new THREE.Mesh(g3, base); bx.castShadow = bx.receiveShadow = true;
+              bx.position.copy(P(a.x + dx * cur + nx * 4, a.y + dy * cur + ny * 4, 0)); bx.rotation.y = -Math.atan2(dy, dx); root.add(bx);
+            }
+            cur = Math.max(cur, hi);
+          }
         }
       }
     }
@@ -139,6 +162,7 @@ export function mount3d(host: HTMLElement): View3D {
       const m = new THREE.Group();
       const fr = S(o.kind === "window" ? 0xf5f5f2 : 0xf0ece4, { roughness: 0.4 }), W2 = o.width * M, H2 = o.height * M, T = Math.max(0.05, (w.thickness + 20) * M), f = 0.06;
       const part = (x: number, y: number, z: number, sx: number, sy: number, sz: number, mt: THREE.Material) => { const q = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mt); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; m.add(q); };
+      if (o.kind === "door") { const dm = buildDoor(W2, H2, T, o.style ?? "flat", o.color ?? "#e8e3d8", o.hinge !== "end"); dm.position.copy(P(w.a.x + dx * c, w.a.y + dy * c, o.sill + o.height / 2)); dm.rotation.y = -Math.atan2(dy, dx); root.add(tag(dm, `дверь ${o.width}×${o.height} (${o.style ?? "flat"})`)); continue; }
       if (o.kind !== "passage") {
         part(-W2 / 2 + f / 2, 0, 0, f, H2, T, fr); part(W2 / 2 - f / 2, 0, 0, f, H2, T, fr); part(0, H2 / 2 - f / 2, 0, W2, f, T, fr);
         if (o.kind === "window") { part(0, -H2 / 2 + f / 2, 0, W2, f, T, fr); part(0, 0, 0, 0.04, H2 - f * 2, 0.04, fr); part(0, -H2 / 2 - 0.02, T / 2 + 0.06, W2 + 0.1, 0.04, 0.2, fr); part(0, 0, 0, W2 - f * 2, H2 - f * 2, 0.012, glass); }
@@ -181,7 +205,7 @@ export function mount3d(host: HTMLElement): View3D {
         continue;
       }
       const q = devicePos3(p, d); if (!q) continue;
-      const m = buildDevice(d.type, DEV_COLOR[d.type] ?? 0x333333);
+      const m = buildDevice(d.type, DEV_COLOR[d.type] ?? 0x333333, d.style ?? "white", d.frame ?? "");
       m.position.copy(P(q.x, q.y, q.z));
       if (!("pos" in d.host)) { const hw = p.walls.find((x) => x.id === (d.host as { wall: string }).wall); if (hw) {
         const wl = Math.hypot(hw.b.x - hw.a.x, hw.b.y - hw.a.y), wx = (hw.b.x - hw.a.x) / wl, wy = (hw.b.y - hw.a.y) / wl;

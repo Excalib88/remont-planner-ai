@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { grainTexture } from "./textures.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 /** Процедурные модели мебели и сантехники. Метры. Начало — центр основания; ширина по X, глубина по Z, высота по Y; «перед» — +Z, «зад» — −Z. */
@@ -257,14 +258,80 @@ export function buildModel(kind: string, W: number, D: number, H: number, color:
 }
 
 /** Светильник/розетка/выключатель — аккуратные изделия вместо цветных ящиков. */
-export function buildDevice(type: string, color: number): THREE.Group {
-  const b = new B(), white = mat("#f7f7f2", { rough: 0.35 });
-  if (type === "light_ceiling") { b.cyl(0.07, 0.07, 0.03, 0, -0.015, 0, mat("#fff4cc", { rough: 0.3, emissive: 1.4 })); b.cyl(0.085, 0.085, 0.012, 0, 0, 0, STEEL()); }
-  else if (type === "light_wall") { b.box(0.12, 0.25, 0.1, 0, -0.12, 0, mat("#fff4cc", { emissive: 0.9 }), 0.03); }
-  else if (type === "panel") { b.box(0.5, 0.7, 0.14, 0, -0.35, 0, mat("#dfe3e6", { rough: 0.4, metal: 0.4 }), 0.01); b.box(0.46, 0.66, 0.01, 0, -0.33, 0.075, mat("#c4cace")); }
-  else if (type === "switch" || type === "passthrough") { b.box(0.086, 0.086, 0.012, 0, -0.043, 0, white, 0.006); b.box(0.045, 0.06, 0.008, 0, -0.043, 0.008, mat("#e6e6df", { rough: 0.5 }), 0.004); b.box(0.01, 0.01, 0.01, 0.03, -0.01, 0.012, mat(color, { emissive: 0.6 })); }
-  else { b.box(0.086, 0.086, 0.012, 0, -0.043, 0, white, 0.006); b.cyl(0.03, 0.03, 0.004, 0, -0.043, 0.008, mat("#d9d9d0"), "z"); b.box(0.01, 0.01, 0.01, 0.03, -0.01, 0.012, mat(color, { emissive: 0.6 })); }
+/** Реалистичная дверь: коробка, наличники, полотно по стилю, ручки с розетками, петли. Начало — центр проёма; X вдоль стены, Y вверх, Z сквозь стену. Метры. */
+export function buildDoor(W: number, H: number, T: number, style: string, color: string, hingeStart: boolean): THREE.Group {
+  const b = new B(), c = new THREE.Color(color), luma = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b, wood = luma < 0.72;
+  const leafMat = (entry = false) => { const m = mat(entry ? "#3b3f45" : color, { rough: entry ? 0.45 : wood ? 0.5 : 0.4, metal: entry ? 0.5 : 0 }); if (wood && !entry) { m.map = grainTexture(color); m.color.set(0xffffff); } return m; };
+  const trim = mat(lighten(color, wood ? 0.9 : 1), { rough: 0.45 }), frameM = trim;
+  const hh = H / 2, f = 0.045, cas = 0.075, sliding = style === "sliding", entry = style === "entry";
+  if (!sliding) {
+    b.box(f, H - f, T, -W / 2 + f / 2, -hh, 0, frameM); b.box(f, H - f, T, W / 2 - f / 2, -hh, 0, frameM); b.box(W, f, T, 0, hh - f, 0, frameM);
+    for (const sz of [-1, 1]) { // наличники
+      b.box(cas, H + cas - f, 0.014, -W / 2 - cas / 2 + 0.012, -hh, sz * (T / 2 + 0.007), trim, 0.003); b.box(cas, H + cas - f, 0.014, W / 2 + cas / 2 - 0.012, -hh, sz * (T / 2 + 0.007), trim, 0.003);
+      b.box(W + cas * 2 - 0.024, cas, 0.014, 0, hh - 0.012, sz * (T / 2 + 0.007), trim, 0.003);
+    }
+  }
+  const lw = sliding ? W + 0.12 : W - f * 2 - 0.008, lh = sliding ? H + 0.02 : H - f - 0.012, th = entry ? 0.06 : 0.04, ly = -hh + (sliding ? 0.02 : 0.012), lz = sliding ? T / 2 + 0.05 : 0, lx = sliding ? 0.0 : 0;
+  const lm = leafMat(entry);
+  if (style === "glass") { // рамка + стёкла
+    const st = 0.1, rail = 0.12;
+    b.box(st, lh, th, lx - lw / 2 + st / 2, ly, lz, lm, 0.004); b.box(st, lh, th, lx + lw / 2 - st / 2, ly, lz, lm, 0.004);
+    b.box(lw, rail, th, lx, ly + lh - rail, lz, lm, 0.004); b.box(lw, rail * 1.6, th, lx, ly, lz, lm, 0.004); b.box(lw, 0.07, th, lx, ly + lh * 0.45, lz, lm, 0.004);
+    const gm = mat("#cfe3ee", { rough: 0.05, tr: 0.35 }), gh = lh * 0.45 - rail - 0.02, gy = ly + lh * 0.45 + 0.07 + 0.0, ph = lh - rail - (gy - ly) - 0.0;
+    const cols = 2, cw = (lw - st * 2 - 0.05) / cols;
+    for (let i = 0; i < cols; i++) b.box(cw, Math.max(0.1, ph), 0.01, lx - lw / 2 + st + 0.0 + cw * (i + 0.5) + 0.025 * i, gy, lz, gm);
+    for (let i = 0; i < cols; i++) b.box(cw, Math.max(0.1, gh - 0.1), 0.012, lx - lw / 2 + st + cw * (i + 0.5) + 0.025 * i, ly + rail * 1.6 + 0.02, lz, lm, 0.004);
+  } else {
+    b.box(lw, lh, th, lx, ly, lz, lm, 0.004);
+    if (style === "panel") for (const sz of [-1, 1]) {
+      const st = 0.13, rows = [[0.62, 0.36], [0.2, 0.38]]; const cw = (lw - st * 2 - 0.07) / 2;
+      for (const [yy, hhh] of [[0.57, 0.36], [0.14, 0.38]] as [number, number][]) for (let i = 0; i < 2; i++) b.box(cw, lh * hhh * 1.15, 0.012, lx - lw / 2 + st + cw * (i + 0.5) + 0.07 * i, ly + lh * yy * 1.0 + 0.0, lz + sz * (th / 2 + 0.004), mat(lighten(color, 0.93), { rough: 0.5 }), 0.004);
+      void rows;
+    }
+    if (style === "flat" && wood) for (const sz of [-1, 1]) for (let i = 1; i < 4; i++) b.box(0.004, lh * 0.94, 0.002, lx - lw / 2 + (lw * i) / 4, ly + lh * 0.03, lz + sz * (th / 2 + 0.001), mat("#000000", { rough: 0.9, tr: 0.25 }));
+    if (entry) {
+      for (let i = 0; i < 5; i++) b.box(lw - 0.2, 0.02, 0.008, lx, ly + lh * (0.15 + i * 0.16), lz + th / 2 + 0.004, mat("#2b2e33", { rough: 0.4, metal: 0.6 }), 0.003);
+      b.cyl(0.011, 0.011, 0.012, lx, ly + lh * 0.82, lz + th / 2 + 0.004, STEEL(), "z", 16);
+      b.box(0.03, 0.6, 0.04, lx + (hingeStart ? 1 : -1) * (lw / 2 - 0.12), ly + lh * 0.38, lz + th / 2 + 0.03, STEEL(), 0.012);
+    }
+  }
+  // ручки (с двух сторон) и петли
+  const hx = lx + (hingeStart ? 1 : -1) * (lw / 2 - 0.055), hy = -hh + Math.min(1.0, H * 0.46), ch = CHROME();
+  if (!entry) for (const sz of [-1, 1]) {
+    const zf = lz + sz * (th / 2 + 0.012);
+    b.cyl(0.026, 0.026, 0.01, hx, hy, zf - sz * 0.006, ch, "z", 20); b.cyl(0.009, 0.009, 0.05, hx, hy, zf + sz * 0.025, ch, "z", 12);
+    b.box(0.13, 0.017, 0.017, hx + (hingeStart ? -1 : 1) * 0.055, hy - 0.008, zf + sz * 0.05, ch, 0.007);
+  }
+  if (!sliding) for (const k of [0.15, 0.5, 0.85]) b.cyl(0.009, 0.009, 0.1, lx + (hingeStart ? -1 : 1) * (lw / 2 + 0.002), ly + lh * k - 0.05, lz, mat("#9aa0a6", { rough: 0.3, metal: 0.9 }), "y", 12);
+  else { b.cyl(0.012, 0.012, lw + 0.5, lx, ly + lh + 0.06, lz + 0.03, mat("#1b1d20", { rough: 0.4, metal: 0.6 }), "x", 12); for (const k of [-0.35, 0.35]) b.cyl(0.04, 0.04, 0.02, lx + lw * k, ly + lh + 0.06, lz + 0.055, mat("#1b1d20", { rough: 0.4, metal: 0.6 }), "z", 16); }
   return b.g;
+}
+
+const SERIES: Record<string, [string, string]> = { white: ["#f7f7f2", "#fbfbf8"], ivory: ["#eee4c9", "#f3ecd8"], black: ["#1d1f22", "#2c2f33"], alu: ["#aeb4ba", "#c7ccd1"], graphite: ["#4a4e53", "#5a5f65"] };
+export function buildDevice(type: string, color: number, style = "white", frame = ""): THREE.Group {
+  const b = new B();
+  if (type === "light_ceiling") { b.cyl(0.07, 0.07, 0.03, 0, -0.015, 0, mat("#fff4cc", { rough: 0.3, emissive: 1.4 })); b.cyl(0.085, 0.085, 0.012, 0, 0, 0, STEEL()); return b.g; }
+  if (type === "light_wall") { b.box(0.12, 0.25, 0.1, 0, -0.12, 0, mat("#fff4cc", { emissive: 0.9 }), 0.03); return b.g; }
+  if (type === "panel") { b.box(0.5, 0.7, 0.14, 0, -0.35, 0, mat("#dfe3e6", { rough: 0.4, metal: 0.4 }), 0.01); b.box(0.46, 0.66, 0.01, 0, -0.33, 0.075, mat("#c4cace")); return b.g; }
+  const [fc, ic] = SERIES[style] ?? SERIES.white!, fm = mat(fc, { rough: 0.3 }), im = mat(ic, { rough: 0.35 }), dk = mat("#15171a", { rough: 0.6 }), metal = mat("#b9bec4", { rough: 0.3, metal: 0.9 });
+  const posts = (frame || (type === "socket2" ? "socket+socket" : type)).split("+").map((x) => (x === "socket2" ? "socket" : x)), pw = 0.071, fw = pw * posts.length + 0.015, fh = 0.086;
+  b.box(fw, fh, 0.01, 0, -fh / 2, 0, fm, 0.005); b.box(fw - 0.012, fh - 0.012, 0.004, 0, -fh / 2 + 0.006, 0.008, mat(lighten(fc, 0.96), { rough: 0.3 }), 0.003);
+  posts.forEach((k, i) => {
+    const x = (i - (posts.length - 1) / 2) * pw, z0 = 0.011;
+    if (k === "switch" || k === "passthrough") { // клавиша с наклоном
+      const key = b.box(pw - 0.014, fh - 0.022, 0.006, x, -fh / 2 - (fh - 0.022) / 2 + fh / 2 - 0.0, z0, im, 0.004); key.rotation.x = -0.05; key.position.y = -fh / 2;
+      b.box(pw - 0.02, 0.002, 0.002, x, -fh / 2, z0 + 0.0045, mat(lighten(ic, 0.9)), 0.001);
+      if (k === "passthrough") b.box(0.004, 0.004, 0.003, x, -fh + 0.02, z0 + 0.004, mat("#e6b84a", { emissive: 0.4 }));
+    } else if (k === "tv") { b.cyl(0.02, 0.02, 0.004, x, -fh / 2, z0, im, "z", 24); b.cyl(0.012, 0.012, 0.006, x, -fh / 2, z0, metal, "z", 20); b.cyl(0.004, 0.004, 0.008, x, -fh / 2, z0, dk, "z", 8); }
+    else if (k === "lan") { b.box(0.036, 0.034, 0.004, x, -fh / 2 - 0.004, z0, im, 0.003); b.box(0.026, 0.016, 0.006, x, -fh / 2 - 0.006, z0 + 0.002, dk, 0.002); b.box(0.03, 0.01, 0.003, x, -fh / 2 + 0.01, z0 + 0.002, mat(lighten(ic, 0.92)), 0.002); }
+    else { // розетка с заземлением (евро)
+      b.cyl(0.027, 0.027, 0.004, x, -fh / 2, z0, im, "z", 28);
+      for (const dx of [-0.0095, 0.0095]) b.cyl(0.0023, 0.0023, 0.006, x + dx, -fh / 2, z0 + 0.001, dk, "z", 10);
+      b.box(0.014, 0.003, 0.004, x, -fh / 2 + 0.024, z0 + 0.002, metal); b.box(0.014, 0.003, 0.004, x, -fh / 2 - 0.027, z0 + 0.002, metal);
+      b.cyl(0.027, 0.027, 0.0015, x, -fh / 2, z0 + 0.0035, mat(lighten(ic, 0.97), { rough: 0.3 }), "z", 28);
+    }
+  });
+  void color; return b.g;
 }
 
 const glbCache = new Map<string, Promise<THREE.Object3D>>();

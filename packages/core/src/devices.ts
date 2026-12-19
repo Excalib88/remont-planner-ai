@@ -112,3 +112,8 @@ export function parseTile(v: string | undefined, def = "600x600x3"): { w: number
   const m = /^(\d+)x(\d+)x(\d+(?:\.\d+)?)$/.exec(v ?? "") ?? /^(\d+)x(\d+)x(\d+(?:\.\d+)?)$/.exec(def)!;
   return { w: +m[1]!, h: +m[2]!, joint: +m[3]! };
 }
+
+export const DOOR_STYLES: Record<string, string> = { flat: "Гладкая (шпон/эмаль)", panel: "Филёнчатая", glass: "Со стеклом", entry: "Входная металлическая", sliding: "Раздвижная (амбарная)" };
+export const BASE_TYPES: Record<string, string> = { none: "Без плинтуса", flat60: "Плоский 60 мм", flat80: "Плоский 80 мм", classic: "Профильный 100 мм (классика)", tall: "Высокий 120 мм с карнизом", modern: "Минимализм 40 мм", shadow: "Алюминиевый «теневой шов» 60 мм", cable: "Кабель-канал 70 мм" };
+export const SOCKET_STYLES: Record<string, string> = { white: "Белая", ivory: "Слоновая кость", black: "Чёрная", alu: "Алюминий", graphite: "Графит" };
+export const FRAMES: Record<string, string> = { "": "По типу", "socket+socket": "Розетка двойная", "socket+socket+socket": "Розетка тройная", "switch+switch": "Выключатель двухклавишный", "switch+switch+switch": "Выключатель трёхклавишный", "socket+lan": "Розетка + интернет", "socket+tv": "Розетка + ТВ", "socket+lan+tv": "Розетка + интернет + ТВ", "switch+socket": "Выключатель + розетка" };

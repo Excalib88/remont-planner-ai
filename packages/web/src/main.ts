@@ -3,7 +3,7 @@ import { TEX_LIB, CAT_LABEL } from "./textureLib.js";
 import { thumb } from "./thumbs.js";
 import { mount3d, type View3D } from "./view3d.js";
 import {
-  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, TILE_SIZES, WALL_TYPES, inferKind, BUILTIN_PRESETS, type Preset, CEILING_TYPES, lightingDevices, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
+  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, TILE_SIZES, DOOR_STYLES, BASE_TYPES, SOCKET_STYLES, FRAMES, WALL_TYPES, inferKind, BUILTIN_PRESETS, type Preset, CEILING_TYPES, lightingDevices, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
   rectCorners, snapPoint, DEVICE_INFO, frameText, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
 } from "@rpai/core";
 
@@ -586,7 +586,10 @@ function materialBlock(c: string, e: any): string {
   if (c === "rooms") return `<h4>Материалы 3D</h4>
     <div><b>Пол</b></div><div><select data-m="floorType">${opts(FLOOR_TYPES, e.floorType ?? "laminate")}${libOpts(["floor"], e.floorType ?? "")}</select></div>${(e.floorType ?? "") === "tile" ? `<div>Плитка: <select data-m="floorTile">${opts(TILE_SIZES, e.floorTile ?? "600x600x3")}</select></div>` : ""}${color("floorColor", "#c8a27a", "Цвет пола")}${upl("floorTexture", "Своя текстура пола")}
     <div style="margin-top:6px"><b>Стены</b></div><div><select data-m="wallType">${opts(WALL_TYPES, e.wallType ?? "paint")}${libOpts(["wall"], e.wallType ?? "")}</select></div>${(e.wallType ?? "") === "tile" ? `<div>Плитка: <select data-m="wallTile">${opts(TILE_SIZES, e.wallTile ?? "300x600x2")}</select></div>` : ""}${color("wallColor", "#ece8df", "Цвет стен/обоев")}${upl("wallTexture", "Свои обои/текстура стен")}
+    <div style="margin-top:6px"><b>Плинтус</b></div><div><select data-m="baseType">${opts(BASE_TYPES, e.baseType ?? "flat80")}</select></div>${color("baseColor", "#f4f2ec", "Цвет плинтуса")}
     <div style="margin-top:6px"><b>Потолок</b></div><div><select data-m="ceilingType">${opts(CEILING_TYPES, e.ceilingType ?? "paint")}</select></div>${color("ceilingColor", "#f7f7f4", "Цвет потолка")}`;
+  if (c === "openings" && e.kind === "door") return `<h4>Дверь в 3D</h4><div><select data-m="style">${opts(DOOR_STYLES, e.style ?? "flat")}</select></div>${color("color", "#e8e3d8", "Цвет полотна")}`;
+  if (c === "devices" && e.type !== "light_ceiling" && e.type !== "light_wall" && e.type !== "panel" && !/^(sink|kitchen_sink|toilet|bath|shower|washer|dishwasher|radiator|riser|lowv|pe_box)$/.test(e.type)) return `<h4>Вид механизма</h4><div>Серия: <select data-m="style">${opts(SOCKET_STYLES, e.style ?? "white")}</select></div><div>Рамка: <select data-m="frame">${opts(FRAMES, e.frame ?? "")}</select></div>`;
   if (c === "items") return `<h4>Вид и цвет в 3D</h4><div><select data-m="kind">${opts(KINDS, e.kind ?? inferKind(e.name, e.z, e.h))}</select></div>${color("color", "#cccccc", "Цвет")}<div>Материал: <select data-m="texture"><option value="">— цветом —</option>${libOpts(["fabric", "wood"], e.texture ?? "")}</select></div>${upl("texture", "Или своя текстура")}<div style="color:#777;font-size:11px">Фото-текстуры: ambientCG, CC0</div>`;
   return "";
 }

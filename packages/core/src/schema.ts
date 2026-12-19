@@ -37,6 +37,9 @@ export const Opening = z.object({
   height: z.number().positive(),
   sill: z.number().min(0).default(0),
   hinge: z.enum(["start", "end"]).optional(),
+  /** Вид полотна: flat, panel, glass, entry, sliding. */
+  style: z.string().optional(),
+  color: z.string().optional(),
   /** Комната, в которую открывается дверь / с которой снята привязка. */
   room: z.string().optional(),
 });
@@ -58,6 +61,9 @@ export const Room = z.object({
   wallTexture: z.string().optional(),
   ceilingType: z.string().optional(),
   ceilingColor: z.string().optional(),
+  /** Плинтус: none, flat60, flat80, classic, tall, modern, shadow, cable. */
+  baseType: z.string().optional(),
+  baseColor: z.string().optional(),
   /** Внутренний контур по чистовым стенам (кэш для отрисовки и площади). */
   outline: z.array(Pt).optional(),
 });
@@ -94,6 +100,8 @@ export const Device = z.object({
   circuit: z.string().optional(),
   /** Рамка из нескольких постов, например «socket2+lan». */
   frame: z.string().optional(),
+  /** Серия механизмов: white, ivory, black, alu, graphite. */
+  style: z.string().optional(),
   label: z.string().optional(),
   note: z.string().optional(),
 });

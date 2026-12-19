@@ -96,3 +96,14 @@ export function tileTexture(color: string, w: number, h: number, joint: number):
   }, [(2 * cw) / 1000, (2 * ch) / 1000]);
   cache.set(key, t); return t;
 }
+
+/** Вертикальная текстура древесного шпона для дверей и накладок. */
+export function grainTexture(color: string): THREE.Texture {
+  const key = `g:${color}`; if (cache.has(key)) return cache.get(key)!;
+  const t = canvasTex(256, 512, (g) => {
+    g.fillStyle = color; g.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(50,25,8,${rnd(0.04, 0.14)})`; g.lineWidth = rnd(0.5, 2.2); const x = rnd(0, 256); g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + rnd(-10, 10), 170, x + rnd(-14, 14), 340, x + rnd(-8, 8), 512); g.stroke(); }
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(255,240,210,${rnd(0.01, 0.04)})`; g.fillRect(rnd(0, 256), rnd(0, 512), rnd(1, 3), rnd(8, 40)); }
+  }, [1, 2]);
+  cache.set(key, t); return t;
+}
