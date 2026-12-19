@@ -87,6 +87,8 @@ export const Item = z.object({
   faceTo: Pt.optional(),
   color: z.string().optional(),
   kind: z.string().optional(),
+  /** Вариант модели одного вида: у углового стола «main» — длинная часть с тумбой, «wing» — боковое крыло без тумбы. */
+  variant: z.string().optional(),
   texture: z.string().optional(),
 });
 export type Item = z.infer<typeof Item>;

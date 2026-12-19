@@ -197,8 +197,8 @@ export function mount3d(host: HTMLElement): View3D {
     if (opts.furniture) for (const it of p.items) {
       const kind = it.kind ?? inferKind(it.name, it.z, it.h);
       const col = it.color ?? KIND_COLOR[kind] ?? "#cfcfcf";
-      const bed = kind === "bed", swap = bed && it.w > it.d;
-      const mdl = kind.startsWith("glb:") ? glbModel(kind.slice(4), it.w * M, it.d * M, it.h * M) : buildModel(kind, (swap ? it.d : it.w) * M, (swap ? it.w : it.d) * M, it.h * M, col);
+      const bed = kind === "bed", flat = kind === "tv" || kind === "mirror", swap = (bed && it.w > it.d) || (flat && it.d > it.w);
+      const mdl = kind.startsWith("glb:") ? glbModel(kind.slice(4), it.w * M, it.d * M, it.h * M) : buildModel(kind, (swap ? it.d : it.w) * M, (swap ? it.w : it.d) * M, it.h * M, col, true, it.variant);
       let th = ((it.rot ?? 0) + (swap ? 90 : 0)) * Math.PI / 180;
       let n = nearestWallDir(it.pos.x, it.pos.y); if (it.faceTo) { const l = Math.hypot(it.faceTo.x - it.pos.x, it.faceTo.y - it.pos.y) || 1; n = { x: (it.faceTo.x - it.pos.x) / l, y: (it.faceTo.y - it.pos.y) / l }; } let bk = 0, bd = -2;
       for (let k = 0; k < 4; k++) { const a2 = th + (k * Math.PI) / 2, dp = -Math.sin(a2) * n.x + Math.cos(a2) * n.y; if (dp > bd + 1e-6) { bd = dp; bk = k; } }

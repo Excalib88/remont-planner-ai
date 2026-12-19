@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "echo \"web: проверка вручную в браузере\""
+    "test": "vitest run"
   },
   "dependencies": {
     "@rpai/core": "*",

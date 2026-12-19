@@ -58,7 +58,7 @@ function faucet(b: B, x: number, y: number, z: number) {
   const s = STEEL(); b.cyl(0.012, 0.014, 0.16, x, y, z, s); b.cyl(0.008, 0.008, 0.12, x, y + 0.16, z + 0.05, s, "z");
 }
 
-export function buildModel(kind: string, W: number, D: number, H: number, color: string, headBack = true): THREE.Group {
+export function buildModel(kind: string, W: number, D: number, H: number, color: string, headBack = true, variant?: string): THREE.Group {
   const b = new B(), c = color;
   switch (kind) {
     case "bed": { // длинная сторона — вдоль Z, изголовье у −Z
@@ -86,8 +86,54 @@ export function buildModel(kind: string, W: number, D: number, H: number, color:
       const top = mat(c, { rough: 0.4 });
       b.box(W, 0.04, D, 0, H - 0.04, 0, top, 0.01);
       const leg = mat(lighten(c, 0.6), { rough: 0.5 });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(0.06, H - 0.04, 0.06, sx * (W / 2 - 0.06), 0, sz * (D / 2 - 0.06), leg);
-      if (kind === "desk" && W > 0.9) { b.box(0.4, H - 0.05, D - 0.1, W / 2 - 0.25, 0, 0, mat(lighten(c, 0.9)), 0.01); for (let i = 0; i < 3; i++) b.box(0.3, 0.008, 0.02, W / 2 - 0.25, 0.15 + i * 0.2, D / 2 - 0.04, STEEL()); }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        if (kind === "desk" && variant === "wing" && sz === -1) continue; // крыло стыкуется с главной частью по стороне −Z
+        if (kind === "desk" && variant === "main" && sx === -1 && sz === 1) continue; // угол, где стол продолжается крылом
+        b.box(0.06, H - 0.04, 0.06, sx * (W / 2 - 0.06), 0, sz * (D / 2 - 0.06), leg);
+      }
+      if (kind === "desk" && variant === "main") { b.box(0.4, H - 0.05, D - 0.1, W / 2 - 0.25, 0, 0, mat(lighten(c, 0.9)), 0.01); for (let i = 0; i < 3; i++) b.box(0.3, 0.008, 0.02, W / 2 - 0.25, 0.15 + i * 0.2, D / 2 - 0.04, STEEL()); }
+      else if (kind === "desk" && !variant && W > 0.9) { b.box(0.4, H - 0.05, D - 0.1, W / 2 - 0.25, 0, 0, mat(lighten(c, 0.9)), 0.01); for (let i = 0; i < 3; i++) b.box(0.3, 0.008, 0.02, W / 2 - 0.25, 0.15 + i * 0.2, D / 2 - 0.04, STEEL()); }
+      break;
+    }
+    case "monitor": { // экран смотрит в +Z; W — ширина панели, D — глубина подставки
+      const panelH = Math.min(H, W * 0.58), y0 = H - panelH;
+      b.box(W, panelH, 0.028, 0, y0, 0, mat("#0b0b0d", { rough: 0.2 }), 0.004);
+      b.box(W - 0.02, panelH - 0.02, 0.004, 0, y0 + 0.01, 0.015, mat("#0e1a2a", { rough: 0.04, metal: 0.3, emissive: 0.15 }));
+      b.box(0.06, y0 + 0.02, 0.03, 0, 0, -0.01, DARK());
+      b.box(Math.min(0.28, W * 0.45), 0.012, Math.min(0.2, D), 0, 0, 0.02, DARK(), 0.004);
+      break;
+    }
+    case "pc": { // боковая панель с вентиляцией, фронт — +Z
+      b.box(W, H, D, 0, 0, 0, mat("#202327", { rough: 0.35, metal: 0.3 }), 0.008);
+      b.box(W - 0.04, H - 0.08, 0.006, 0, 0.04, D / 2 + 0.002, mat("#111418", { rough: 0.2 }));
+      b.box(0.012, 0.012, 0.01, W / 2 - 0.03, H - 0.04, D / 2 + 0.006, mat("#33d17a", { emissive: 0.6 }));
+      for (let i = 0; i < 4; i++) b.box(W - 0.08, 0.006, 0.006, 0, H * 0.35 + i * 0.03, D / 2 + 0.006, STEEL());
+      break;
+    }
+    case "laptop": { // база на столе, экран у задней кромки (−Z), клавиатура к +Z
+      b.box(W, 0.018, D, 0, 0, 0, mat("#9aa0a6", { rough: 0.3, metal: 0.7 }), 0.004);
+      b.box(W - 0.04, 0.004, D * 0.4, 0, 0.018, D * 0.1, mat("#2a2d31", { rough: 0.5 }));
+      b.box(W, D * 0.75, 0.01, 0, 0.018, -D / 2 + 0.01, mat("#9aa0a6", { rough: 0.3, metal: 0.7 }), 0.003);
+      break;
+    }
+    case "printer3d": { // рама-куб, стол печати, портал; фронт — +Z
+      const fr = mat("#2b2d31", { rough: 0.4, metal: 0.4 }), acc = mat("#ff7a1a", { rough: 0.5 });
+      b.box(W, 0.03, D, 0, 0, 0, fr, 0.004);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(0.025, H - 0.03, 0.025, sx * (W / 2 - 0.02), 0.03, sz * (D / 2 - 0.02), fr);
+      b.box(W - 0.06, 0.012, D - 0.06, 0, H * 0.18, 0, mat("#444a50", { rough: 0.4, metal: 0.6 }));
+      b.box(W * 0.55, 0.02, 0.02, 0, H * 0.7, 0, acc, 0.004); b.box(0.04, 0.05, 0.05, 0, H * 0.66, 0, acc, 0.005);
+      b.box(W, 0.02, D, 0, H - 0.02, 0, fr, 0.004);
+      b.box(W - 0.05, H - 0.07, 0.004, 0, 0.04, D / 2 - 0.003, mat("#9fb4c4", { rough: 0.05, tr: 0.28 }));
+      break;
+    }
+    case "office_chair": { // спинка у −Z, лицо +Z, крестовина на колёсиках
+      const fab = mat(c, { rough: 0.85 }), pl = DARK();
+      const seatY = Math.min(0.5, H * 0.43);
+      b.cyl(0.025, 0.025, seatY - 0.08, 0, 0.06, 0, STEEL(), "y", 12);
+      for (let i = 0; i < 5; i++) { const a = (i * Math.PI * 2) / 5; b.box(0.28, 0.025, 0.04, Math.sin(a) * 0.14, 0.03, Math.cos(a) * 0.14, pl, 0.005); b.cyl(0.025, 0.025, 0.03, Math.sin(a) * 0.27, 0, Math.cos(a) * 0.27, pl, "y", 10); }
+      b.box(W * 0.85, 0.07, D * 0.85, 0, seatY - 0.07, 0.02, fab, 0.03);
+      b.box(W * 0.8, H - seatY - 0.12, 0.07, 0, seatY + 0.02, -D * 0.42, fab, 0.03);
+      b.box(W * 0.12, 0.06, D * 0.5, -W * 0.45, seatY + 0.14, 0.0, pl, 0.01); b.box(W * 0.12, 0.06, D * 0.5, W * 0.45, seatY + 0.14, 0.0, pl, 0.01);
       break;
     }
     case "chair": case "stool": {
@@ -166,7 +212,11 @@ export function buildModel(kind: string, W: number, D: number, H: number, color:
     }
     case "oven": { b.box(W, H, D, 0, 0, 0, DARK(), 0.01); b.box(W - 0.08, H - 0.16, 0.012, 0, 0.06, D / 2 + 0.004, mat("#222a33", { rough: 0.05, metal: 0.5 })); b.box(W - 0.1, 0.015, 0.025, 0, H - 0.05, D / 2 + 0.02, STEEL()); break; }
     case "microwave": { b.box(W, H, D, 0, 0, 0, mat("#c9cdd1", { rough: 0.3, metal: 0.7 }), 0.01); b.box(W * 0.65, H - 0.1, 0.01, -W * 0.1, 0.05, D / 2 + 0.003, mat("#15191e", { rough: 0.05 })); break; }
-    case "tv": { b.box(W, H, D, 0, 0, 0, mat("#0b0b0d", { rough: 0.15 }), 0.005); const scr = Math.max(W, D) > 0.5 ? mat("#10141a", { rough: 0.05, metal: 0.3 }) : DARK(); b.box(W + 0.002, H - 0.04, D - 0.04, 0.001, 0.02, 0, scr); break; }
+    case "tv": { // тонкая панель: экран на передней грани (+Z), W — ширина, D — толщина
+      b.box(W, H, D, 0, 0, 0, mat("#0b0b0d", { rough: 0.15 }), 0.004);
+      b.box(W - 0.03, H - 0.03, 0.004, 0, 0.015, D / 2 - 0.001, Math.max(W, H) > 0.5 ? mat("#10141a", { rough: 0.05, metal: 0.3 }) : DARK());
+      break;
+    }
     case "tv_stand": { b.box(W, H, D, 0, 0, 0, mat(c, { rough: 0.5 }), 0.01); b.box(W - 0.04, 0.012, D - 0.04, 0, H, 0, mat(lighten(c, 1.1))); break; }
     case "mirror": { b.box(W, H, D, 0, 0, 0, mat("#8c7a62"), 0.004); b.box(W - 0.02, H - 0.02, D + 0.004, 0, 0.01, 0, mat("#cfe3ee", { rough: 0.02, metal: 1 })); break; }
     case "swing": { b.cyl(Math.min(W, D) / 2, Math.min(W, D) / 2 - 0.05, H * 0.45, 0, H * 0.25, 0, mat(c, { rough: 0.9 })); b.cyl(0.005, 0.005, H * 0.3, 0, H * 0.7, 0, DARK()); break; }
@@ -314,21 +364,29 @@ export function buildDevice(type: string, color: number, style = "white", frame 
   if (type === "light_wall") { b.box(0.12, 0.25, 0.1, 0, -0.12, 0, mat("#fff4cc", { emissive: 0.9 }), 0.03); return b.g; }
   if (type === "panel") { b.box(0.5, 0.7, 0.14, 0, -0.35, 0, mat("#dfe3e6", { rough: 0.4, metal: 0.4 }), 0.01); b.box(0.46, 0.66, 0.01, 0, -0.33, 0.075, mat("#c4cace")); return b.g; }
   const [fc, ic] = SERIES[style] ?? SERIES.white!, fm = mat(fc, { rough: 0.3 }), im = mat(ic, { rough: 0.35 }), dk = mat("#15171a", { rough: 0.6 }), metal = mat("#b9bec4", { rough: 0.3, metal: 0.9 });
-  const posts = (frame || (type === "socket2" ? "socket+socket" : type)).split("+").map((x) => (x === "socket2" ? "socket" : x)), pw = 0.071, fw = pw * posts.length + 0.015, fh = 0.086;
+  // токены рамки → посты: socket2 = две розетки; switch2/pass2 = один механизм с двумя клавишами; cross = перекрёстный; out = вывод кабеля
+  type Post = { k: string; keys: number };
+  const posts: Post[] = (frame || (type === "socket2" ? "socket2" : type)).split("+").flatMap((x): Post[] => x === "socket2" ? [{ k: "socket", keys: 1 }, { k: "socket", keys: 1 }] : x === "switch2" ? [{ k: "switch", keys: 2 }] : x === "pass2" ? [{ k: "passthrough", keys: 2 }] : x === "pass" ? [{ k: "passthrough", keys: 1 }] : x === "cross" ? [{ k: "cross", keys: 1 }] : [{ k: x, keys: 1 }]), pw = 0.071, fw = pw * posts.length + 0.015, fh = 0.086;
   b.box(fw, fh, 0.01, 0, -fh / 2, 0, fm, 0.005); b.box(fw - 0.012, fh - 0.012, 0.004, 0, -fh / 2 + 0.006, 0.008, mat(lighten(fc, 0.96), { rough: 0.3 }), 0.003);
-  posts.forEach((k, i) => {
+  posts.forEach(({ k, keys }, i) => {
     const x = (i - (posts.length - 1) / 2) * pw, z0 = 0.011;
-    if (k === "switch" || k === "passthrough") { // клавиша с наклоном
-      const key = b.box(pw - 0.014, fh - 0.022, 0.006, x, -fh / 2 - (fh - 0.022) / 2 + fh / 2 - 0.0, z0, im, 0.004); key.rotation.x = -0.05; key.position.y = -fh / 2;
-      b.box(pw - 0.02, 0.002, 0.002, x, -fh / 2, z0 + 0.0045, mat(lighten(ic, 0.9)), 0.001);
-      if (k === "passthrough") b.box(0.004, 0.004, 0.003, x, -fh + 0.02, z0 + 0.004, mat("#e6b84a", { emissive: 0.4 }));
-    } else if (k === "tv") { b.cyl(0.02, 0.02, 0.004, x, -fh / 2, z0, im, "z", 24); b.cyl(0.012, 0.012, 0.006, x, -fh / 2, z0, metal, "z", 20); b.cyl(0.004, 0.004, 0.008, x, -fh / 2, z0, dk, "z", 8); }
-    else if (k === "lan") { b.box(0.036, 0.034, 0.004, x, -fh / 2 - 0.004, z0, im, 0.003); b.box(0.026, 0.016, 0.006, x, -fh / 2 - 0.006, z0 + 0.002, dk, 0.002); b.box(0.03, 0.01, 0.003, x, -fh / 2 + 0.01, z0 + 0.002, mat(lighten(ic, 0.92)), 0.002); }
+    const kh = fh - 0.022; // все элементы центрируются на середине рамки (y = 0)
+    if (k === "switch" || k === "passthrough" || k === "cross") { // клавиша (или две) с наклоном
+      for (let n = 0; n < keys; n++) {
+        const kw = (pw - 0.014) / keys - (keys > 1 ? 0.002 : 0), kx = x + (n - (keys - 1) / 2) * ((pw - 0.014) / keys);
+        const key = b.box(kw, kh, 0.006, kx, -kh / 2, z0, im, 0.004); key.rotation.x = -0.05;
+        b.box(kw - 0.006, 0.002, 0.002, kx, -0.001, z0 + 0.0045, mat(lighten(ic, 0.9)), 0.001);
+        if (k === "passthrough") b.box(0.004, 0.004, 0.003, kx, -fh / 2 + 0.012, z0 + 0.004, mat("#e6b84a", { emissive: 0.4 }));
+        if (k === "cross") b.box(0.004, 0.004, 0.003, kx, -fh / 2 + 0.012, z0 + 0.004, mat("#e65a4a", { emissive: 0.4 }));
+      }
+    } else if (k === "out") { b.cyl(0.027, 0.027, 0.003, x, 0, z0, im, "z", 28); b.cyl(0.008, 0.008, 0.005, x, 0, z0 + 0.001, dk, "z", 14);
+    } else if (k === "tv") { b.cyl(0.02, 0.02, 0.004, x, 0, z0, im, "z", 24); b.cyl(0.012, 0.012, 0.006, x, 0, z0, metal, "z", 20); b.cyl(0.004, 0.004, 0.008, x, 0, z0, dk, "z", 8); }
+    else if (k === "lan") { b.box(0.036, 0.034, 0.004, x, -0.017, z0, im, 0.003); b.box(0.026, 0.016, 0.006, x, -0.008, z0 + 0.002, dk, 0.002); b.box(0.03, 0.01, 0.003, x, 0.012, z0 + 0.002, mat(lighten(ic, 0.92)), 0.002); }
     else { // розетка с заземлением (евро)
-      b.cyl(0.027, 0.027, 0.004, x, -fh / 2, z0, im, "z", 28);
-      for (const dx of [-0.0095, 0.0095]) b.cyl(0.0023, 0.0023, 0.006, x + dx, -fh / 2, z0 + 0.001, dk, "z", 10);
-      b.box(0.014, 0.003, 0.004, x, -fh / 2 + 0.024, z0 + 0.002, metal); b.box(0.014, 0.003, 0.004, x, -fh / 2 - 0.027, z0 + 0.002, metal);
-      b.cyl(0.027, 0.027, 0.0015, x, -fh / 2, z0 + 0.0035, mat(lighten(ic, 0.97), { rough: 0.3 }), "z", 28);
+      b.cyl(0.027, 0.027, 0.004, x, 0, z0, im, "z", 28);
+      for (const dx of [-0.0095, 0.0095]) b.cyl(0.0023, 0.0023, 0.006, x + dx, 0, z0 + 0.001, dk, "z", 10);
+      b.box(0.014, 0.003, 0.004, x, 0.024, z0 + 0.002, metal); b.box(0.014, 0.003, 0.004, x, -0.027, z0 + 0.002, metal);
+      b.cyl(0.027, 0.027, 0.0015, x, 0, z0 + 0.0035, mat(lighten(ic, 0.97), { rough: 0.3 }), "z", 28);
     }
   });
   void color; return b.g;

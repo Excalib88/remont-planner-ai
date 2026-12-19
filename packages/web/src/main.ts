@@ -3,7 +3,7 @@ import { TEX_LIB, CAT_LABEL } from "./textureLib.js";
 import { thumb } from "./thumbs.js";
 import { mount3d, type View3D } from "./view3d.js";
 import {
-  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, TILE_SIZES, DOOR_STYLES, BASE_TYPES, SOCKET_STYLES, FRAMES, WALL_TYPES, inferKind, BUILTIN_PRESETS, type Preset, CEILING_TYPES, lightingDevices, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
+  routeCircuit, routePipes, FIXTURES, FLOOR_TYPES, TILE_SIZES, DOOR_STYLES, BASE_TYPES, SOCKET_STYLES, FRAMES, WALL_TYPES, inferKind, BUILTIN_PRESETS, type Preset, CEILING_TYPES, lightingDevices, cableTotals, billOfMaterials, billToCsv, angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, planLayers, polygonArea,
   rectCorners, snapPoint, DEVICE_INFO, frameText, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
 } from "@rpai/core";
 
@@ -38,6 +38,9 @@ let v3d: View3D | null = null;
 (window as unknown as { __goto: (...a: number[]) => void }).__goto = (...a) => (v3d?.goto as (...x: number[]) => void)(...a);
 const st3 = { opacity: 1, heights: true, cables: true, furniture: true, pipes: true, ceilings: false, lights: false };
 let view = "finish";
+let hiddenLayers: string[] = [];
+try { hiddenLayers = JSON.parse(localStorage.getItem("rpai.hide") ?? "[]"); } catch { /* пусто */ }
+let layersOpen = true;
 const st = { grid: true, snap: true, thickness: 100, stage: "rough", openW: 900, winW: 1500, item: "bed160", fixture: "toilet", underlayOpacity: 0.5, showUnder: true };
 let cam = { tx: 60, ty: 60, s: 0.08 };
 let sel: { c: string; id: string } | null = null;
@@ -108,7 +111,23 @@ function drawGrid() {
   }
   g("grid").innerHTML = out;
 }
-function drawPlan() { if (!project) return; g("plan").innerHTML = planElements(project, view).els.join(""); }
+function drawPlan() { if (!project) return; g("plan").innerHTML = planElements(project, view, { hide: hiddenLayers }).els.join(""); drawLayers(); }
+function setHidden(h: string[]) { hiddenLayers = h; try { localStorage.setItem("rpai.hide", JSON.stringify(h)); } catch { /* пусто */ } drawPlan(); }
+function drawLayers() {
+  let box = document.querySelector<HTMLDivElement>("#layers");
+  if (!box) { box = document.createElement("div"); box.id = "layers"; box.style.cssText = "position:fixed;right:12px;top:70px;width:250px;max-height:70vh;overflow:auto;background:#fffffff2;border:1px solid #888;border-radius:6px;padding:8px;font:12px Arial;color:#111;z-index:20;box-shadow:0 2px 8px #0003"; document.body.appendChild(box); }
+  if (!project || mode3d) { box.style.display = "none"; return; }
+  box.style.display = "block";
+  const ls = planLayers(project);
+  box.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><b style="flex:1;cursor:pointer" id="lyt">Слои ${layersOpen ? "▾" : "▸"}</b>${layersOpen ? `<button id="lya" title="Показать все слои">все</button><button id="lyn" title="Скрыть все слои">ничего</button>` : ""}</div>`
+    + (layersOpen ? ls.map((l) => `<label title="${l.about}" style="display:flex;gap:6px;align-items:center;padding:2px 0;cursor:pointer"><input type="checkbox" data-ly="${l.id}" ${hiddenLayers.includes(l.id) ? "" : "checked"}><span style="width:16px;height:10px;background:${l.color};border:1px solid #0006;flex:none"></span><span style="flex:1">${l.name}</span><span style="color:#888">${l.count}</span></label><div style="color:#777;font-size:11px;margin:0 0 3px 44px">${l.about}</div>`).join("") : "");
+  box.querySelector<HTMLElement>("#lyt")!.onclick = () => { layersOpen = !layersOpen; drawLayers(); };
+  if (layersOpen) {
+    box.querySelector<HTMLButtonElement>("#lya")!.onclick = () => setHidden([]);
+    box.querySelector<HTMLButtonElement>("#lyn")!.onclick = () => setHidden(ls.map((l) => l.id));
+    box.querySelectorAll<HTMLInputElement>("[data-ly]").forEach((c) => (c.onchange = () => setHidden(c.checked ? hiddenLayers.filter((x) => x !== c.dataset.ly) : [...hiddenLayers, c.dataset.ly!])));
+  }
+}
 
 function previewPoint(): Pt {
   let p = mouse;
@@ -276,7 +295,7 @@ function previewPoint0(): Pt { return snapPoint(mouse, project!, { radius: px(10
 function previewDrag() {
   if (!drag || !project) return;
   const tmp: Project = { ...project, walls: project.walls.map((w) => { const hit = drag!.ids.filter((x) => x.id === w.id); return hit.length ? { ...w, ...Object.fromEntries(hit.map((h) => [h.end, drag!.to])) } : w; }) } as Project;
-  g("plan").innerHTML = planElements(tmp, view).els.join("");
+  g("plan").innerHTML = planElements(tmp, view, { hide: hiddenLayers }).els.join("");
 }
 svg.addEventListener("pointerup", () => {
   if (pan?.right && !pan.moved) { chain = []; typed = ""; drawOver(); } // ПКМ без движения — закончить стену
@@ -341,7 +360,7 @@ function toggle3d() {
   const host = $<HTMLElement>("#v3"); host.style.display = mode3d ? "block" : "none"; svg.style.display = mode3d ? "none" : "block";
   if (mode3d) { const first = !v3d; if (!v3d) v3d = mount3d(host); v3d.resize(); if (project) v3d.update(project); if (first) v3d.fly(true); }
   else v3d?.fly(false);
-  bar();
+  bar(); drawLayers();
 }
 function routeAll() {
   if (!project) return;

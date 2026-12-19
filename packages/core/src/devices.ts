@@ -57,6 +57,11 @@ export function deviceDiscipline(type: string): Discipline {
 /** Вид предмета по названию и положению: определяет, какая 3D-модель рисуется. */
 export function inferKind(name: string, z = 0, h = 0): string {
   const n = name.toLowerCase();
+  if (/^монитор/.test(n)) return "monitor";
+  if (/^системн|^пк$|^компьютер$|^пк /.test(n)) return "pc";
+  if (/^ноутбук/.test(n)) return "laptop";
+  if (/^3d|^принтер/.test(n)) return "printer3d";
+  if (/(компьютерн|офисн|рабоч)\S* (стул|кресл)/.test(n)) return "office_chair";
   if (/кроват/.test(n)) return "bed";
   if (/кресл/.test(n)) return "armchair";
   if (/диван/.test(n)) return "sofa";
