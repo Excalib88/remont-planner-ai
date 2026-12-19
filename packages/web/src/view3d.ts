@@ -3,7 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { buildModel, buildDevice, buildDoor, glbModel } from "./models3d.js";
 import { floorTexture, wallTexture, userTexture, libParams, tileTexture } from "./textures.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { DEVICE_INFO, inferKind, parseTile, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
+import { DEVICE_INFO, inferKind, parseTile, tileLayout, wallTileAnchor, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
 
 const DEV_COLOR: Record<string, number> = {
   socket: 0xcc0000, socket2: 0xcc0000, switch: 0x0066cc, passthrough: 0x0066cc, tv: 0x880088, lan: 0x880088,
@@ -17,6 +17,18 @@ interface Opts { wallsOpacity: number; heights: boolean; cables: boolean; furnit
 /** Проект (мм, Y вниз, Z вверх) → three (X, Y=вверх, Z=вниз по плану), единицы — метры. */
 const M = 0.001;
 const KIND_COLOR: Record<string, string> = { bed: "#a9bdd1", sofa: "#8fa6bd", wardrobe: "#e9e4da", kitchen_base: "#f3f1ec", wall_cabinet: "#f3f1ec", table: "#b58a5b", desk: "#b58a5b", side_table: "#c9a275", nightstand: "#d8c3a5", tv_stand: "#8a6a4a", pouf: "#c47a5a", swing: "#7aa37a", ladder: "#c9a275" };
+
+/** Текстура плитки, сдвинутая так, чтобы швы лежали на сетке раскладки (origin — левый верхний угол плитки в мм). */
+function alignedTile(col: string, t: { w: number; h: number; joint: number }, origin: { x: number; y: number }): THREE.Texture {
+  const base = tileTexture(col, t.w, t.h, t.joint), c = base.clone(); c.needsUpdate = true;
+  c.offset.set(-((origin.x - t.joint / 2) / 1000) * c.repeat.x, -((origin.y - t.joint / 2) / 1000) * c.repeat.y); return c;
+}
+function alignedWallTile(col: string, an: { w: number; h: number; joint: number; tLeft: number; vstart: "floor" | "top"; bond: number; flipped: boolean; H: number }): THREE.Texture {
+  const bond = an.bond ? (an.flipped ? 1 - an.bond : an.bond) : 0, base = tileTexture(col, an.w, an.h, an.joint, bond, an.vstart === "floor" ? 0 : 1), c = base.clone(); c.needsUpdate = true;
+  const yb = an.vstart === "floor" ? -an.joint / 2 : an.H + an.joint / 2;
+  c.offset.set(-((an.tLeft - an.joint / 2) / 1000) * c.repeat.x, -(yb / 1000) * c.repeat.y); return c;
+}
+
 /** Профиль плинтуса: точки (от стены, вверх) в метрах. */
 function skirtProfile(type: string): [number, number][] {
   switch (type) {
@@ -97,7 +109,7 @@ export function mount3d(host: HTMLElement): View3D {
         const type = r.floorType ?? (/ванн|санузел|туалет|wc/i.test(r.name) ? "tile" : "laminate");
         const col = r.floorColor ?? (type === "tile" ? "#d9dde0" : type === "carpet" ? "#9b9187" : type === "concrete" ? "#9a9a98" : "#c8a27a");
         const lib = type.startsWith("lib:") ? libParams(type.slice(4)) : null;
-        const ft = parseTile(r.floorTile), map = lib ? null : type === "custom" ? tex(r.floorTexture) : type === "tile" ? tileTexture(col, ft.w, ft.h, ft.joint) : floorTexture(type, col);
+        const ft = parseTile(r.floorTile), map = lib ? null : type === "custom" ? tex(r.floorTexture) : type === "tile" ? alignedTile(col, ft, tileLayout(p, r.id, { w: ft.w, h: ft.h, joint: ft.joint, start: r.floorTileStart === "corner" || r.floorTileStart === "door" ? r.floorTileStart : "center" }).origin) : floorTexture(type, col);
         const fm = new THREE.Mesh(g, S(map || lib ? 0xffffff : col, lib ? { ...lib, roughness: 1, side: THREE.DoubleSide } : { map, roughness: type === "tile" ? 0.25 : 0.55, side: THREE.DoubleSide }));
         fm.receiveShadow = true; fm.userData.floor = true; root.add(tag(fm, `${r.name}: пол`));
       }
@@ -123,7 +135,9 @@ export function mount3d(host: HTMLElement): View3D {
             sh.holes.push(hole);
           }
           const g2 = new THREE.ShapeGeometry(sh);
-          const mesh = new THREE.Mesh(g2, mat); mesh.receiveShadow = true;
+          let em = mat;
+          if (wtype === "tile" && !wlib) { const an = wallTileAnchor(p, r.id, i); if (an) { em = mat.clone(); em.map = alignedWallTile(wcol, an); } }
+          const mesh = new THREE.Mesh(g2, em); mesh.receiveShadow = true;
           // локально: X вдоль ребра, Y вверх; перенос в мир
           mesh.rotation.y = -Math.atan2(dy, dx); mesh.position.copy(P(a.x + nx * 3, a.y + ny * 3, 0));
           root.add(tag(mesh, `${r.name}: стены`));

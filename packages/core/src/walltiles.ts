@@ -35,7 +35,7 @@ export function wallTileLayouts(p: Project, roomId: string, o: Partial<WallTileO
   const r = p.rooms.find((x) => x.id === roomId);
   if (!r?.outline) throw new Error(`Комната ${roomId} не найдена или без контура`);
   const rt = parseTile(r.wallTile, "300x600x2");
-  const opt: WallTileOptions = { ...DEFAULT_WALL_TILE, w: rt.w, h: rt.h, joint: rt.joint, ...o };
+  const opt: WallTileOptions = { ...DEFAULT_WALL_TILE, w: rt.w, h: rt.h, joint: rt.joint, ...(r.wallTileStart === "corner" ? { start: "corner" as const } : {}), ...(r.wallTileV === "top" ? { vstart: "top" as const } : {}), ...(r.wallTileBond ? { bond: Number(r.wallTileBond) || 0 } : {}), ...o };
   const poly = r.outline, area = polygonArea(poly) > 0, H = Math.min(opt.height ?? roomWallHeight(p, r), roomWallHeight(p, r));
   const sheets: WallTileSheet[] = [];
   for (let i = 0; i < poly.length; i++) {
@@ -157,4 +157,13 @@ export function wallTilesHtml(p: Project, roomId: string, o: Partial<WallTileOpt
   const sheets = wallTileLayouts(p, roomId, o);
   const sum = sheets.reduce((n, s) => n + s.withReserve, 0), body = sheets.map((s) => `<div class="sheet"><h2>${esc(s.roomName)} · стена ${s.index}/${s.count}</h2>${wallTileSheetSvg(p, s)}${wallTileSummary(s)}</div>`).join("");
   return `<!doctype html><html lang="ru"><meta charset="utf-8"><title>Плитка по стенам — ${esc(sheets[0]?.roomName ?? "")}</title><style>body{font-family:Arial;margin:0}.sheet{page-break-after:always;padding:14mm}h2{margin:0 0 6px}@page{size:A4 landscape;margin:8mm}@media print{.sheet{padding:0}}</style><body><div class="sheet"><h1>${esc(p.name)}: плитка на стенах — ${esc(sheets[0]?.roomName ?? "")}</h1><p>Листов: ${sheets.length}. Всего плиток с запасом: <b>${sum}</b> шт. Размеры в миллиметрах, вид изнутри комнаты. Оранжевое — подрезка (размер указан), пунктир — проёмы, красные квадраты — розетки и выключатели (расстояние от левого края; высота от пола).</p></div>${body}</body></html>`;
+}
+
+/** Привязка текстуры плитки в 3D к листу: размеры, смещение сетки по горизонтали (мм от начала ребра) и вертикали. */
+export function wallTileAnchor(p: Project, roomId: string, edge: number): { w: number; h: number; joint: number; tLeft: number; vstart: "floor" | "top"; bond: number; flipped: boolean; H: number } | null {
+  const r = p.rooms.find((x) => x.id === roomId); if (!r?.outline) return null;
+  const rt = parseTile(r.wallTile, "300x600x2"), start = r.wallTileStart === "corner" ? "corner" : "center", vstart = r.wallTileV === "top" ? "top" : "floor", bond = Number(r.wallTileBond) || 0;
+  const poly = r.outline, area = polygonArea(poly) > 0, a = poly[edge]!, b = poly[(edge + 1) % poly.length]!, L = Math.hypot(b.x - a.x, b.y - a.y), dx = (b.x - a.x) / L, dy = (b.y - a.y) / L;
+  const nx = area ? dy : -dy, ny = area ? -dx : dx, fx = -nx, fy = -ny, flipped = dx * -fy + dy * fx < 0, x0 = start === "center" ? L / 2 - rt.w / 2 : 0;
+  return { ...rt, tLeft: flipped ? L - x0 - rt.w : x0, vstart, bond, flipped, H: roomWallHeight(p, r) };
 }

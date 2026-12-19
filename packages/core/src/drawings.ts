@@ -55,7 +55,7 @@ function sheetsFor(p: Project, role: Exclude<Role, "all">, tile?: Partial<TileOp
     const rooms = p.rooms.filter((r) => r.outline && isTileRoom(r));
     const sum: (string | number)[][] = [];
     for (const r of rooms) {
-      const rt = r.floorTile ? parseTile(r.floorTile) : null, t = tileLayout(p, r.id, { ...(rt ? { w: rt.w, h: rt.h, joint: rt.joint } : {}), ...tile });
+      const rt = r.floorTile ? parseTile(r.floorTile) : null, t = tileLayout(p, r.id, { ...(rt ? { w: rt.w, h: rt.h, joint: rt.joint } : {}), ...(r.floorTileStart === "corner" || r.floorTileStart === "door" ? { start: r.floorTileStart } : {}), ...tile });
       out.push({ title: `Раскладка плитки: ${r.name}`, body: tileLayoutSvg(p, t) });
       if (r.wallType === "tile") out.push(...wallTileSheets(p, r.id));
       sum.push([r.name, t.areaM2, `${t.tile.w}×${t.tile.h}`, t.full, t.cut, t.total, t.withReserve]);

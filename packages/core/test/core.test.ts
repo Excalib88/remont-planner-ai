@@ -223,3 +223,22 @@ describe("плитка по стенам", () => {
     if (withDoor) expect(withDoor.cells.every((c) => !(c.u >= withDoor.openings[0]!.u0 && c.u + c.w <= withDoor.openings[0]!.u1 && c.v + c.h <= withDoor.openings[0]!.v1))).toBe(true);
   });
 });
+
+import { wallTileAnchor } from "../src/index.js";
+describe("привязка плитки 3D к листам", () => {
+  it("сетка текстуры совпадает с плитками на листе (по модулю шага)", () => {
+    const s = roomProject(); const r = s.project.rooms[0]!;
+    for (const start of ["center", "corner"] as const) {
+      s.apply([{ op: "update", collection: "rooms", id: r.id, patch: { wallTileStart: start, wallTile: "300x600x2" } }]);
+      const sheets = wallTileLayouts(s.project, r.id);
+      for (const sh of sheets) {
+        const edge = r.outline!.findIndex((q) => q.x === sh.a.x && q.y === sh.a.y), an = wallTileAnchor(s.project, r.id, edge)!;
+        const sx = 302;
+        for (const c of sh.cells.filter((x) => x.v === 0)) {
+          const tLeft = sh.flipped ? sh.length - (c.u + c.w) : c.u, d = (((tLeft - an.tLeft) % sx) + sx) % sx;
+          expect(Math.min(d, sx - d)).toBeLessThan(0.01);
+        }
+      }
+    }
+  });
+});

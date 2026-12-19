@@ -56,6 +56,11 @@ export const Room = z.object({
   /** Размер плитки пола «ШxВxшов» в мм, например 600x600x3. */
   floorTile: z.string().optional(),
   wallTile: z.string().optional(),
+  /** Раскладка: пол center|corner|door; стены по горизонтали center|corner, по вертикали floor|top, смещение рядов 0|0.5. */
+  floorTileStart: z.string().optional(),
+  wallTileStart: z.string().optional(),
+  wallTileV: z.string().optional(),
+  wallTileBond: z.string().optional(),
   wallType: z.string().optional(),
   wallColor: z.string().optional(),
   wallTexture: z.string().optional(),
