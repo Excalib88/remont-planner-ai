@@ -21,3 +21,4 @@ export * from "./walltiles.js";
 export * from "./knowledge.js";
 export * from "./curtains.js";
 export * from "./devicecheck.js";
+export * from "./ffe.js";
