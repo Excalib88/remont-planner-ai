@@ -62,3 +62,42 @@ describe("операции и история", () => {
     expect(seen).toEqual(["стена", "отмена: стена"]);
   });
 });
+
+import { snapPoint, constrainOrtho, gridStep, hitWall, openingOffset, wallPolygonJoined, withLength, rectCorners, calibrationFactor } from "../src/index.js";
+describe("редактор: привязки и построение", () => {
+  const walls = [{ id: "w1", a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 100 }] as never;
+  it("узел сильнее сетки", () => {
+    const s = snapPoint({ x: 3950, y: 30 }, { walls }, { radius: 100, grid: 100 });
+    expect(s.kind).toBe("node"); expect(s.p).toEqual({ x: 4000, y: 0 });
+    expect(snapPoint({ x: 1234, y: 777 }, { walls }, { radius: 20, grid: 100 }).p).toEqual({ x: 1200, y: 800 });
+  });
+  it("ортогонализация", () => {
+    expect(constrainOrtho({ x: 0, y: 0 }, { x: 1000, y: 30 })).toEqual({ x: 1000, y: 0 });
+    expect(constrainOrtho({ x: 0, y: 0 }, { x: 1000, y: 400 })).toEqual({ x: 1000, y: 400 });
+    expect(constrainOrtho({ x: 0, y: 0 }, { x: 1000, y: 400 }, { force: true })).toEqual({ x: 1000, y: 0 });
+  });
+  it("длина с клавиатуры и прямоугольник", () => {
+    expect(withLength({ x: 0, y: 0 }, { x: 10, y: 0 }, 3450)).toEqual({ x: 3450, y: 0 });
+    expect(rectCorners({ x: 0, y: 0 }, { x: 4, y: 3 })).toHaveLength(4);
+  });
+  it("шаг сетки по масштабу", () => {
+    expect(gridStep(1)).toBe(10); expect(gridStep(0.1)).toBe(100); expect(gridStep(0.01)).toBe(1000);
+  });
+  it("попадание в стену и положение проёма", () => {
+    expect(hitWall({ walls }, { x: 1500, y: 40 }, 20)).toMatchObject({ wall: "w1", offset: 1500 });
+    expect(hitWall({ walls }, { x: 1500, y: 400 }, 20)).toBeNull();
+    expect(openingOffset(4000, 100, 900)).toBe(0);
+    expect(openingOffset(4000, 3900, 900)).toBe(3100);
+  });
+  it("угол достраивается", () => {
+    const L = [
+      { id: "a", a: { x: 0, y: 0 }, b: { x: 1000, y: 0 }, thickness: 200 },
+      { id: "b", a: { x: 1000, y: 0 }, b: { x: 1000, y: 1000 }, thickness: 100 },
+    ] as never;
+    const xs = wallPolygonJoined((L as unknown as never[])[0]!, L).map((q: { x: number }) => q.x);
+    expect(Math.max(...xs)).toBe(1050);
+  });
+  it("калибровка подложки", () => {
+    expect(calibrationFactor({ x: 0, y: 0 }, { x: 100, y: 0 }, 3000)).toBe(30);
+  });
+});

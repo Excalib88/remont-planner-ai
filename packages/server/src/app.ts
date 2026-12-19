@@ -1,7 +1,10 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
+import { existsSync, readFileSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { WebSocketServer } from "ws";
-import { renderPlanSvg, type Store } from "@rpai/core";
+import { renderPlanSvg, type Op, type Store } from "@rpai/core";
 import { createMcpServer } from "./mcp.js";
 
 const body = (req: IncomingMessage) => new Promise<string>((res) => { let s = ""; req.on("data", (c) => (s += c)); req.on("end", () => res(s)); });
@@ -25,6 +28,25 @@ export function createApp(store: Store): Server {
         res.setHeader("content-type", "image/svg+xml");
         res.end(renderPlanSvg(store.project, url.searchParams.get("view") ?? "electric", { grid: url.searchParams.has("grid") }));
         return;
+      }
+      if (url.pathname === "/api/ops" && req.method === "POST") {
+        const { ops, label } = JSON.parse(await body(req)) as { ops: Op[]; label?: string };
+        try { store.apply(ops, label ?? "правка в окне"); res.end(JSON.stringify({ ok: true })); }
+        catch (e) { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: (e as Error).message })); }
+        return;
+      }
+      if (url.pathname === "/api/undo" && req.method === "POST") { res.end(JSON.stringify({ ok: store.undo() })); return; }
+      if (url.pathname === "/api/redo" && req.method === "POST") { res.end(JSON.stringify({ ok: store.redo() })); return; }
+      const dist = fileURLToPath(new URL("../../web/dist", import.meta.url));
+      if (existsSync(join(dist, "index.html"))) {
+        const rel = normalize(url.pathname === "/" ? "/index.html" : url.pathname).replace(/^([/\\]\.\.)+/, "");
+        const f = join(dist, rel);
+        if (f.startsWith(dist) && existsSync(f)) {
+          const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+          res.setHeader("content-type", types[extname(f)] ?? "application/octet-stream");
+          res.end(readFileSync(f));
+          return;
+        }
       }
       if (url.pathname === "/") {
         res.setHeader("content-type", "text/html; charset=utf-8");

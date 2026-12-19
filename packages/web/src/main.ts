@@ -1,0 +1,375 @@
+import {
+  angleDeg, calibrationFactor, constrainOrtho, dist, gridStep, hitWall, openingOffset, planElements, polygonArea,
+  rectCorners, snapPoint, wallDir, wallLength, wallPolygon, withLength, type Op, type Project, type Pt,
+} from "@rpai/core";
+
+type Tool = "select" | "wall" | "rect" | "door" | "window" | "socket" | "switch" | "light" | "item" | "calib";
+const TOOLS: { id: Tool; name: string; key: string; hint: string }[] = [
+  { id: "select", name: "Выбор", key: "V", hint: "Клик — выбрать, перетаскивание узла — двигать (соседние стены тянутся), Del — удалить" },
+  { id: "wall", name: "Стена", key: "W", hint: "Клик — точка. Цифры + Enter — длина. Shift — строго ортогонально. Esc/ПКМ — закончить, клик в начало — замкнуть" },
+  { id: "rect", name: "Контур", key: "R", hint: "Два клика по диагонали — четыре стены" },
+  { id: "door", name: "Дверь", key: "D", hint: "Наведите на стену и кликните" },
+  { id: "window", name: "Окно", key: "O", hint: "Наведите на стену и кликните" },
+  { id: "socket", name: "Розетка", key: "S", hint: "Клик по стене" },
+  { id: "switch", name: "Выключатель", key: "I", hint: "Клик по стене" },
+  { id: "light", name: "Светильник", key: "L", hint: "Клик в комнате (потолок)" },
+  { id: "item", name: "Предмет", key: "P", hint: "Выберите предмет в списке и кликните" },
+  { id: "calib", name: "Масштаб подложки", key: "K", hint: "Две точки на подложке с известным расстоянием, затем введите его в мм" },
+];
+const ITEMS: Record<string, [number, number, number, string]> = {
+  "Кровать 1600×2000": [1600, 2000, 500, "#c9b79c"], "Диван 2200×900": [2200, 900, 850, "#7b8da6"], "Стол 1400×800": [1400, 800, 750, "#a0785a"],
+  "Шкаф 1800×600": [1800, 600, 2500, "#d8c7a6"], "Ванна 1700×750": [1700, 750, 600, "#fff"], "Унитаз 400×700": [400, 700, 400, "#fff"],
+  "Раковина 600×450": [600, 450, 850, "#fff"], "Стиральная машина 600×600": [600, 600, 850, "#eee"], "Холодильник 700×700": [700, 700, 1900, "#ddd"],
+  "Батарея 1000×100": [1000, 100, 600, "#f5f5f5"],
+};
+const STAGES = ["existing", "demolition", "rough", "finish", "furniture"];
+const VIEWS = ["existing", "demolition", "rough", "electric", "finish", "furniture"];
+
+const $ = <T extends Element>(s: string) => document.querySelector(s) as T;
+const svg = $<SVGSVGElement>("#c");
+let project: Project | null = null;
+let tool: Tool = "wall";
+let view = "finish";
+const st = { grid: true, snap: true, thickness: 100, stage: "rough", openW: 900, winW: 1500, item: Object.keys(ITEMS)[0]!, underlayOpacity: 0.5, showUnder: true };
+let cam = { tx: 60, ty: 60, s: 0.08 };
+let sel: { c: string; id: string } | null = null;
+let chain: Pt[] = [];           // точки строящейся ломаной / углы контура
+let typed = "";
+let mouse: Pt = { x: 0, y: 0 };
+let snapKind = "none";
+let shift = false;
+let drag: { ids: { id: string; end: "a" | "b" }[]; to: Pt } | null = null;
+let calibPts: Pt[] = [];
+let under: { src: string; w: number; h: number; x: number; y: number; scale: number } | null = null;
+const used = new Set<string>();
+
+try { const u = localStorage.getItem("rpai.under"); if (u) under = JSON.parse(u); } catch { /* пусто */ }
+const saveUnder = () => { try { localStorage.setItem("rpai.under", JSON.stringify(under)); } catch { /* большой файл */ } };
+
+// ---------- связь с сервером ----------
+async function post(path: string, body?: unknown) {
+  const r = await fetch(path, { method: "POST", body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json();
+  if (!j.ok && j.error) flash(j.error);
+  return j;
+}
+const send = (ops: Op[], label: string) => post("/api/ops", { ops, label });
+function flash(m: string) { $("#hint").textContent = m; setTimeout(updateHint, 3000); }
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = (e) => { project = JSON.parse(e.data).project; project!.walls.forEach((w) => used.add(w.id)); drawPlan(); drawOver(); panel(); };
+  ws.onclose = () => setTimeout(connect, 1000);
+}
+function nid(prefix: string, coll: { id: string }[]): string {
+  for (let n = coll.length + 1; ; n++) { const id = `${prefix}${n}`; if (!used.has(id) && !coll.some((e) => e.id === id)) { used.add(id); return id; } }
+}
+
+// ---------- камера ----------
+const toWorld = (cx: number, cy: number): Pt => ({ x: (cx - cam.tx) / cam.s, y: (cy - cam.ty) / cam.s });
+function evPt(e: MouseEvent): Pt { const r = svg.getBoundingClientRect(); return toWorld(e.clientX - r.left, e.clientY - r.top); }
+function fit() {
+  if (!project) return;
+  const { bounds: b } = planElements(project, view);
+  const r = svg.getBoundingClientRect();
+  cam.s = Math.min(r.width / b.w, r.height / b.h) * 0.95;
+  cam.tx = -b.x0 * cam.s + (r.width - b.w * cam.s) / 2; cam.ty = -b.y0 * cam.s + (r.height - b.h * cam.s) / 2;
+  applyCam();
+}
+
+// ---------- отрисовка ----------
+svg.innerHTML = `<g id="cam"><g id="under"></g><g id="grid"></g><g id="plan"></g><g id="over"></g></g>`;
+const g = (id: string) => svg.querySelector("#" + id) as SVGGElement;
+function applyCam() { g("cam").setAttribute("transform", `translate(${cam.tx} ${cam.ty}) scale(${cam.s})`); drawGrid(); drawUnder(); drawOver(); }
+const px = (n: number) => n / cam.s;
+
+function drawUnder() {
+  g("under").innerHTML = under && st.showUnder
+    ? `<image href="${under.src}" x="${under.x}" y="${under.y}" width="${under.w * under.scale}" height="${under.h * under.scale}" opacity="${st.underlayOpacity}" preserveAspectRatio="none"/>` : "";
+}
+function drawGrid() {
+  if (!st.grid) { g("grid").innerHTML = ""; return; }
+  const r = svg.getBoundingClientRect(), a = toWorld(0, 0), b = toWorld(r.width, r.height);
+  const step = gridStep(cam.s), major = step * 10;
+  let out = "";
+  for (let x = Math.floor(a.x / step) * step; x <= b.x; x += step) out += `<line x1="${x}" y1="${a.y}" x2="${x}" y2="${b.y}" stroke="${x % major === 0 ? "#00000038" : "#0000001a"}" stroke-width="${px(x % major === 0 ? 1.2 : 0.7)}"/>`;
+  for (let y = Math.floor(a.y / step) * step; y <= b.y; y += step) out += `<line x1="${a.x}" y1="${y}" x2="${b.x}" y2="${y}" stroke="${y % major === 0 ? "#00000038" : "#0000001a"}" stroke-width="${px(y % major === 0 ? 1.2 : 0.7)}"/>`;
+  // метки на крупных линиях
+  if (cam.s * major > 40) {
+    for (let x = Math.ceil(a.x / major) * major; x <= b.x; x += major) out += `<text x="${x + px(3)}" y="${a.y + px(12)}" font-size="${px(10)}" fill="#666">${x}</text>`;
+    for (let y = Math.ceil(a.y / major) * major; y <= b.y; y += major) out += `<text x="${a.x + px(3)}" y="${y - px(3)}" font-size="${px(10)}" fill="#666">${y}</text>`;
+  }
+  g("grid").innerHTML = out;
+}
+function drawPlan() { if (!project) return; g("plan").innerHTML = planElements(project, view).els.join(""); }
+
+function previewPoint(): Pt {
+  let p = mouse;
+  const a = chain[chain.length - 1];
+  const sn = snapPoint(p, project!, { radius: px(12), grid: st.snap && st.grid ? gridStep(cam.s) : undefined, nodes: st.snap });
+  p = sn.p; snapKind = sn.kind;
+  if (a && (tool === "wall")) {
+    if (sn.kind !== "node" || shift) p = constrainOrtho(a, p, { force: shift });
+    if (typed) p = withLength(a, p, Number(typed));
+  }
+  return p;
+}
+
+function drawOver() {
+  if (!project) return;
+  let o = "";
+  // выделение
+  if (sel?.c === "walls") {
+    const w = project.walls.find((x) => x.id === sel!.id);
+    if (w) {
+      const poly = wallPolygon(w);
+      o += `<polygon points="${poly.map((q) => `${q.x},${q.y}`).join(" ")}" fill="#ffd54a88" stroke="#e69500" stroke-width="${px(2)}"/>`;
+      for (const q of [w.a, w.b]) o += `<circle data-handle="1" cx="${q.x}" cy="${q.y}" r="${px(6)}" fill="#fff" stroke="#e69500" stroke-width="${px(2)}"/>`;
+    }
+  } else if (sel) {
+    const e = el(sel.c, sel.id);
+    if (e && sel.c === "items") o += `<rect x="${e.pos.x - e.w / 2}" y="${e.pos.y - e.d / 2}" width="${e.w}" height="${e.d}" fill="none" stroke="#e69500" stroke-width="${px(3)}"/>`;
+  }
+  if (drag) o += `<line x1="${drag.to.x}" y1="${drag.to.y}" x2="${drag.to.x}" y2="${drag.to.y}" />`;
+  // черновик стены
+  if (tool === "wall" || tool === "rect") {
+    const p = previewPoint();
+    const a = chain[chain.length - 1];
+    if (tool === "wall") {
+      for (let i = 0; i + 1 < chain.length; i++) o += wallGhost(chain[i]!, chain[i + 1]!);
+      if (a) o += wallGhost(a, p) + label(a, p);
+    } else if (chain[0]) {
+      const c = rectCorners(chain[0], p);
+      for (let i = 0; i < 4; i++) o += wallGhost(c[i]!, c[(i + 1) % 4]!);
+      o += `<text x="${(chain[0].x + p.x) / 2}" y="${(chain[0].y + p.y) / 2}" font-size="${px(13)}" text-anchor="middle" fill="#06c">${Math.round(Math.abs(p.x - chain[0].x))} × ${Math.round(Math.abs(p.y - chain[0].y))}</text>`;
+    }
+    o += `<circle cx="${p.x}" cy="${p.y}" r="${px(5)}" fill="none" stroke="${snapKind === "node" ? "#d00" : snapKind === "grid" ? "#06c" : "#666"}" stroke-width="${px(2)}"/>`;
+  }
+  if ((tool === "door" || tool === "window" || tool === "socket" || tool === "switch") && mouse) {
+    const h = hitWall(project, mouse, px(14));
+    if (h) {
+      const w = project.walls.find((x) => x.id === h.wall)!, d = wallDir(w);
+      const wd = tool === "door" ? st.openW : tool === "window" ? st.winW : 0;
+      const off = wd ? openingOffset(wallLength(w), h.offset, wd) : h.offset;
+      const a = { x: w.a.x + d.x * off, y: w.a.y + d.y * off };
+      if (wd) o += wallGhost(a, { x: a.x + d.x * wd, y: a.y + d.y * wd }, w.thickness + px(6), "#0a0");
+      else o += `<circle cx="${a.x}" cy="${a.y}" r="${px(7)}" fill="#fff" stroke="#c00" stroke-width="${px(2)}"/>`;
+    }
+  }
+  if (tool === "calib") for (const q of calibPts) o += `<circle cx="${q.x}" cy="${q.y}" r="${px(5)}" fill="#e0f" />`;
+  if (tool === "calib" && calibPts[0]) o += `<line x1="${calibPts[0].x}" y1="${calibPts[0].y}" x2="${mouse.x}" y2="${mouse.y}" stroke="#e0f" stroke-width="${px(2)}"/>`;
+  g("over").innerHTML = o;
+  const cur = `x ${Math.round(mouse.x)}  y ${Math.round(mouse.y)}  привязка: ${snapKind}  сетка ${gridStep(cam.s)} мм  масштаб ${(cam.s * 1000).toFixed(0)} px/м`;
+  $("#st").textContent = cur + (project ? `  |  стен ${project.walls.length}  проёмов ${project.openings.length}  точек ${project.devices.length}` : "");
+}
+function wallGhost(a: Pt, b: Pt, t = st.thickness, color = "#06c"): string {
+  const poly = wallPolygon({ a, b, thickness: t });
+  return `<polygon points="${poly.map((q) => `${q.x},${q.y}`).join(" ")}" fill="${color}44" stroke="${color}" stroke-width="${px(1.5)}"/>`;
+}
+function label(a: Pt, b: Pt): string {
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const t = `${typed ? typed + "▮ " : ""}${Math.round(dist(a, b))} мм · ${Math.round(angleDeg(a, b))}° · ${st.thickness}`;
+  return `<text x="${mx}" y="${my - px(10)}" font-size="${px(13)}" text-anchor="middle" fill="#06c" stroke="#fff" stroke-width="${px(3)}" paint-order="stroke">${t}</text>`;
+}
+const el = (c: string, id: string) => (project as any)?.[c]?.find((x: { id: string }) => x.id === id);
+
+// ---------- действия ----------
+function addWalls(points: Pt[], closed: boolean) {
+  const ops: Op[] = [];
+  const n = closed ? points.length : points.length - 1;
+  for (let i = 0; i < n; i++) ops.push({ op: "add", collection: "walls", element: { id: nid("w", project!.walls), a: points[i]!, b: points[(i + 1) % points.length]!, thickness: st.thickness, stage: st.stage } as never });
+  if (ops.length) void send(ops, `стен: ${ops.length}`);
+}
+function commitWall(p: Pt) {
+  const a = chain[chain.length - 1];
+  if (!a) { chain = [p]; return; }
+  if (dist(a, p) < 1) return;
+  const closing = chain.length >= 2 && dist(chain[0]!, p) < 1;
+  addWalls([a, p], false);
+  typed = "";
+  if (closing) { chain = []; return; }
+  chain.push(p);
+}
+
+svg.addEventListener("pointermove", (e) => {
+  mouse = evPt(e);
+  if (pan) { cam.tx += e.clientX - pan.x; cam.ty += e.clientY - pan.y; pan = { x: e.clientX, y: e.clientY }; applyCam(); return; }
+  if (drag) { const sn = snapPoint(mouse, project!, { radius: px(10), grid: st.snap && st.grid ? gridStep(cam.s) : undefined }); drag.to = sn.p; previewDrag(); return; }
+  drawOver();
+});
+let pan: { x: number; y: number } | null = null;
+svg.addEventListener("pointerdown", (e) => {
+  svg.setPointerCapture(e.pointerId);
+  if (e.button === 1 || (e.button === 0 && spaceDown)) { pan = { x: e.clientX, y: e.clientY }; return; }
+  if (e.button === 2) { chain = []; typed = ""; drawOver(); return; }
+  if (e.button !== 0 || !project) return;
+  mouse = evPt(e);
+  if (tool === "select") {
+    const t = e.target as SVGElement;
+    if (t.dataset.handle && sel?.c === "walls") {
+      const w = el("walls", sel.id);
+      const end: "a" | "b" = dist(mouse, w.a) < dist(mouse, w.b) ? "a" : "b";
+      const pt: Pt = w[end];
+      drag = { ids: project.walls.flatMap((x) => (["a", "b"] as const).filter((k) => dist(x[k], pt) < 1).map((k) => ({ id: x.id, end: k }))), to: pt };
+      return;
+    }
+    sel = t.dataset.wall ? { c: "walls", id: t.dataset.wall } : t.dataset.open ? { c: "openings", id: t.dataset.open } : t.dataset.dev ? { c: "devices", id: t.dataset.dev } : t.dataset.item ? { c: "items", id: t.dataset.item } : null;
+    drawOver(); panel(); return;
+  }
+  if (tool === "wall") { commitWall(previewPoint()); drawOver(); return; }
+  if (tool === "rect") {
+    const p = previewPoint();
+    if (!chain[0]) chain = [p];
+    else { const c = rectCorners(chain[0], p); if (c[0]!.x !== c[2]!.x && c[0]!.y !== c[2]!.y) addWalls(c, true); chain = []; }
+    drawOver(); return;
+  }
+  if (tool === "door" || tool === "window") {
+    const h = hitWall(project, mouse, px(14)); if (!h) return;
+    const w = el("walls", h.wall), wd = tool === "door" ? st.openW : st.winW;
+    void send([{ op: "add", collection: "openings", element: { id: nid("o", project.openings), wall: h.wall, kind: tool, offset: openingOffset(wallLength(w), h.offset, wd), width: wd, height: tool === "door" ? 2100 : 1400, sill: tool === "door" ? 0 : 900, stage: st.stage, hinge: "start" } as never }], tool === "door" ? "дверь" : "окно");
+    return;
+  }
+  if (tool === "socket" || tool === "switch") {
+    const h = hitWall(project, mouse, px(14)); if (!h) return;
+    void send([{ op: "add", collection: "devices", element: { id: nid("d", project.devices), type: tool, host: { wall: h.wall, offset: h.offset, z: tool === "socket" ? 300 : 900 }, stage: "rough" } as never }], tool === "socket" ? "розетка" : "выключатель");
+    return;
+  }
+  if (tool === "light") {
+    const p = previewPoint0();
+    void send([{ op: "add", collection: "devices", element: { id: nid("d", project.devices), type: "light_ceiling", host: { pos: { ...p, z: 2700 } }, stage: "rough" } as never }], "светильник");
+    return;
+  }
+  if (tool === "item") {
+    const [w, d, h, color] = ITEMS[st.item]!, p = previewPoint0();
+    void send([{ op: "add", collection: "items", element: { id: nid("i", project.items), name: st.item.split(" ")[0], pos: p, w, d, h, color, stage: "furniture" } as never }], `предмет ${st.item}`);
+    return;
+  }
+  if (tool === "calib") {
+    calibPts.push(mouse);
+    if (calibPts.length === 2 && under) {
+      const v = Number(prompt("Реальное расстояние между точками, мм:", "3000"));
+      if (v > 0) {
+        const f = calibrationFactor(calibPts[0]!, calibPts[1]!, v), A = calibPts[0]!;
+        under = { ...under, scale: under.scale * f, x: A.x - (A.x - under.x) * f, y: A.y - (A.y - under.y) * f };
+        saveUnder(); drawUnder();
+      }
+      calibPts = [];
+    }
+    drawOver();
+  }
+});
+function previewPoint0(): Pt { return snapPoint(mouse, project!, { radius: px(10), grid: st.snap && st.grid ? gridStep(cam.s) : undefined, nodes: false }).p; }
+function previewDrag() {
+  if (!drag || !project) return;
+  const tmp: Project = { ...project, walls: project.walls.map((w) => { const hit = drag!.ids.filter((x) => x.id === w.id); return hit.length ? { ...w, ...Object.fromEntries(hit.map((h) => [h.end, drag!.to])) } : w; }) } as Project;
+  g("plan").innerHTML = planElements(tmp, view).els.join("");
+}
+svg.addEventListener("pointerup", () => {
+  pan = null;
+  if (drag && project) {
+    const d = drag; drag = null;
+    const byWall = new Map<string, Record<string, Pt>>();
+    for (const h of d.ids) byWall.set(h.id, { ...(byWall.get(h.id) ?? {}), [h.end]: d.to });
+    void send([...byWall].map(([id, patch]) => ({ op: "update", collection: "walls", id, patch }) as Op), "перенос узла");
+  }
+});
+svg.addEventListener("dblclick", () => { if (tool === "wall") { chain = []; drawOver(); } });
+svg.addEventListener("contextmenu", (e) => e.preventDefault());
+svg.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top, w = toWorld(cx, cy);
+  cam.s = Math.max(0.005, Math.min(2, cam.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  cam.tx = cx - w.x * cam.s; cam.ty = cy - w.y * cam.s; applyCam();
+}, { passive: false });
+
+let spaceDown = false;
+window.addEventListener("keyup", (e) => { if (e.key === "Shift") { shift = false; drawOver(); } if (e.code === "Space") spaceDown = false; });
+window.addEventListener("keydown", (e) => {
+  if ((e.target as HTMLElement).closest("input,select,textarea")) return;
+  if (e.key === "Shift") { shift = true; drawOver(); }
+  if (e.code === "Space") { spaceDown = true; e.preventDefault(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); void post("/api/undo"); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); void post("/api/redo"); return; }
+  if (tool === "wall" && chain.length && /^[0-9]$/.test(e.key)) { typed += e.key; drawOver(); return; }
+  if (tool === "wall" && chain.length && e.key === "Backspace") { typed = typed.slice(0, -1); drawOver(); return; }
+  if (tool === "wall" && chain.length && e.key === "Enter" && typed) { commitWall(previewPoint()); drawOver(); return; }
+  if (e.key === "Escape") { chain = []; typed = ""; calibPts = []; sel = null; drawOver(); panel(); return; }
+  if (e.key === "Delete" && sel) { del(); return; }
+  const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
+  if (t) setTool(t.id);
+});
+function del() {
+  if (!sel || !project) return;
+  const ops: Op[] = [];
+  if (sel.c === "walls") for (const o of project.openings) if (o.wall === sel.id) ops.push({ op: "remove", collection: "openings", id: o.id });
+  ops.push({ op: "remove", collection: sel.c as never, id: sel.id });
+  void send(ops, "удаление"); sel = null; panel(); drawOver();
+}
+
+// ---------- панели ----------
+function setTool(t: Tool) { tool = t; chain = []; typed = ""; calibPts = []; bar(); updateHint(); drawOver(); svg.style.cursor = t === "select" ? "default" : "crosshair"; }
+function updateHint() { $("#hint").textContent = TOOLS.find((x) => x.id === tool)!.hint; }
+function bar() {
+  const b = $("#bar");
+  b.innerHTML = TOOLS.map((t) => `<button data-tool="${t.id}" class="${t.id === tool ? "on" : ""}" title="${t.key}">${t.name} <small>${t.key}</small></button>`).join("")
+    + `<span class="sep"></span>
+    <label>Толщина <input id="th" type="number" value="${st.thickness}" step="10" style="width:60px"></label>
+    <label>Стадия <select id="stg">${STAGES.map((s) => `<option ${s === st.stage ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+    <label>Дверь <input id="dw" type="number" value="${st.openW}" step="50" style="width:60px"></label>
+    <label>Окно <input id="ww" type="number" value="${st.winW}" step="100" style="width:60px"></label>
+    <label>Предмет <select id="it">${Object.keys(ITEMS).map((s) => `<option ${s === st.item ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+    <span class="sep"></span>
+    <label>Вид <select id="vw">${VIEWS.map((s) => `<option ${s === view ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+    <label><input id="gr" type="checkbox" ${st.grid ? "checked" : ""}> сетка</label>
+    <label><input id="sn" type="checkbox" ${st.snap ? "checked" : ""}> привязка</label>
+    <span class="sep"></span>
+    <button id="und">↶</button><button id="red">↷</button><button id="fit">Вписать</button>
+    <span class="sep"></span>
+    <label>Подложка <input id="uf" type="file" accept="image/*"></label>
+    <label>прозр. <input id="uo" type="range" min="0.1" max="1" step="0.05" value="${st.underlayOpacity}" style="width:70px"></label>
+    <label><input id="us" type="checkbox" ${st.showUnder ? "checked" : ""}> показать</label>`;
+  b.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((x) => (x.onclick = () => setTool(x.dataset.tool as Tool)));
+  const on = (id: string, f: (el: any) => void) => { ($(id) as any).onchange = ($(id) as any).oninput = (e: Event) => f(e.target); };
+  on("#th", (x) => (st.thickness = Number(x.value) || 100)); on("#stg", (x) => (st.stage = x.value));
+  on("#dw", (x) => (st.openW = Number(x.value) || 900)); on("#ww", (x) => (st.winW = Number(x.value) || 1500)); on("#it", (x) => (st.item = x.value));
+  on("#vw", (x) => { view = x.value; drawPlan(); }); on("#gr", (x) => { st.grid = x.checked; drawGrid(); }); on("#sn", (x) => (st.snap = x.checked));
+  on("#uo", (x) => { st.underlayOpacity = Number(x.value); drawUnder(); }); on("#us", (x) => { st.showUnder = x.checked; drawUnder(); });
+  $<HTMLButtonElement>("#und").onclick = () => void post("/api/undo"); $<HTMLButtonElement>("#red").onclick = () => void post("/api/redo"); $<HTMLButtonElement>("#fit").onclick = fit;
+  $<HTMLInputElement>("#uf").onchange = (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { const im = new Image(); im.onload = () => { const a = toWorld(0, 0); under = { src: String(rd.result), w: im.width, h: im.height, x: a.x + 500, y: a.y + 500, scale: 10000 / im.width }; saveUnder(); drawUnder(); }; im.src = String(rd.result); };
+    rd.readAsDataURL(f);
+  };
+}
+const FIELDS: Record<string, [string, string][]> = {
+  walls: [["thickness", "Толщина, мм"], ["height", "Высота, мм"], ["stage", "Стадия"], ["material", "Материал"], ["loadBearing", "Несущая"]],
+  openings: [["width", "Ширина"], ["height", "Высота"], ["sill", "Подоконник"], ["offset", "Отступ"], ["kind", "Тип"], ["hinge", "Петли"]],
+  devices: [["label", "Название"], ["circuit", "Цепь"], ["stage", "Стадия"]],
+  items: [["name", "Название"], ["w", "Ширина"], ["d", "Глубина"], ["h", "Высота"], ["rot", "Поворот"], ["z", "Над полом"]],
+};
+function panel() {
+  const s = $("#side");
+  if (!project) { s.textContent = "нет связи с сервером"; return; }
+  let h = `<h4>Проект: ${project.name}</h4><div>Комнат: ${project.rooms.length}</div>`
+    + project.rooms.map((r) => `<div>· ${r.name}${r.outline ? ` — ${(polygonArea(r.outline) / 1e6).toFixed(2)} м²` : ""}</div>`).join("");
+  const e = sel && el(sel.c, sel.id);
+  if (sel && e) {
+    h += `<h4>${sel.c} / ${sel.id}</h4>`;
+    if (sel.c === "walls") h += `<div>Длина: ${Math.round(wallLength(e))} мм</div>`;
+    if (sel.c === "devices") h += `<div>Высота: <input data-f="z" value="${e.host.z ?? ""}" style="width:70px"> мм (${e.type})</div>`;
+    for (const [k, lbl] of FIELDS[sel.c] ?? []) h += `<div><label>${lbl}: <input data-f="${k}" value="${e[k] ?? ""}" style="width:110px"></label></div>`;
+    h += `<p><button id="del">Удалить</button></p>`;
+  }
+  s.innerHTML = h;
+  s.querySelectorAll<HTMLInputElement>("[data-f]").forEach((i) => (i.onchange = () => {
+    if (!sel) return;
+    const k = i.dataset.f!, num = i.value !== "" && !isNaN(Number(i.value)) ? Number(i.value) : i.value;
+    const patch = sel.c === "devices" && k === "z" ? { host: { ...e.host, z: num } } : { [k]: num };
+    void send([{ op: "update", collection: sel.c as never, id: sel.id, patch }], "свойства");
+  }));
+  const d = s.querySelector<HTMLButtonElement>("#del"); if (d) d.onclick = del;
+}
+
+bar(); updateHint(); applyCam();
+fetch("/api/project").then((r) => r.json()).then((p) => { project = p; p.walls.forEach((w: { id: string }) => used.add(w.id)); drawPlan(); fit(); panel(); connect(); });
+window.addEventListener("resize", applyCam);

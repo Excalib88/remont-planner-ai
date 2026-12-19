@@ -1,4 +1,4 @@
-import { wallDir, wallPolygon, polygonArea } from "./geometry.js";
+import { wallDir, wallPolygonJoined, polygonArea } from "./geometry.js";
 import type { Device, Project, Wall } from "./schema.js";
 
 const DEVICE_STYLE: Record<string, { c: string; t: string }> = {
@@ -11,7 +11,7 @@ const DEVICE_STYLE: Record<string, { c: string; t: string }> = {
 const fmt = (n: number) => n.toFixed(0);
 
 /** 2D-план проекта в SVG для заданного вида (или всех слоёв, если вид не найден). Оси как в проекте: Y вниз. */
-export function renderPlanSvg(p: Project, viewId?: string, opts: { grid?: boolean } = {}): string {
+export function planElements(p: Project, viewId?: string, opts: { grid?: boolean } = {}): { els: string[]; bounds: { x0: number; y0: number; w: number; h: number } } {
   const view = p.views.find((v) => v.id === viewId);
   const showStage = (s: string) => !view || view.stages.includes(s as never);
   const showDisc = (d: string) => !view || view.disciplines.includes(d as never);
@@ -33,11 +33,14 @@ export function renderPlanSvg(p: Project, viewId?: string, opts: { grid?: boolea
     for (let y = y0; y <= y1; y += 1000) els.push(`<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#0001" stroke-width="10"/>`);
   }
   if (showDisc("arch")) {
-    for (const w of p.walls) {
-      if (!showStage(w.stage)) continue;
-      const poly = wallPolygon(w);
+    const vis = p.walls.filter((w) => showStage(w.stage));
+    const polys = vis.map((w) => ({ w, poly: wallPolygonJoined(w, p.walls) }));
+    for (const { w, poly } of polys) {
       pts.push(...poly);
-      els.push(`<polygon points="${poly.map((q) => `${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${w.thickness <= 12 ? "none" : "#3a3a3a"}" stroke="#000" stroke-width="10"/>`);
+      els.push(`<polygon data-wall="${w.id}" points="${poly.map((q) => `${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="none" stroke="#000" stroke-width="20"/>`);
+    }
+    for (const { w, poly } of polys) {
+      els.push(`<polygon data-wall="${w.id}" points="${poly.map((q) => `${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${w.thickness <= 12 ? "#fff" : "#3a3a3a"}" stroke="none"/>`);
     }
     for (const o of p.openings) {
       const w = wallById.get(o.wall);
@@ -52,7 +55,7 @@ export function renderPlanSvg(p: Project, viewId?: string, opts: { grid?: boolea
         { x: a.x + n.x, y: a.y + n.y }, { x: b.x + n.x, y: b.y + n.y }, { x: b.x - n.x, y: b.y - n.y }, { x: a.x - n.x, y: a.y - n.y },
       ];
       void q;
-      els.push(`<polygon points="${cut.map((c) => `${fmt(c.x)},${fmt(c.y)}`).join(" ")}" fill="${o.kind === "window" ? "#cfe8ff" : "#fff"}" stroke="#000" stroke-width="8"/>`);
+      els.push(`<polygon data-open="${o.id}" points="${cut.map((c) => `${fmt(c.x)},${fmt(c.y)}`).join(" ")}" fill="${o.kind === "window" ? "#cfe8ff" : "#fff"}" stroke="#000" stroke-width="8"/>`);
       if (o.kind === "door") {
         const hinge = o.hinge === "end" ? b : a, free = o.hinge === "end" ? a : b;
         const nn = { x: -d.y, y: d.x };
@@ -71,7 +74,7 @@ export function renderPlanSvg(p: Project, viewId?: string, opts: { grid?: boolea
     for (const it of p.items) {
       if (!showStage(it.stage)) continue;
       const rot = it.rot ?? 0;
-      els.push(`<rect x="${fmt(it.pos.x - it.w / 2)}" y="${fmt(it.pos.y - it.d / 2)}" width="${fmt(it.w)}" height="${fmt(it.d)}" transform="rotate(${rot} ${fmt(it.pos.x)} ${fmt(it.pos.y)})" fill="${it.color ?? "#ddd"}" fill-opacity=".6" stroke="#555" stroke-width="8"/>`);
+      els.push(`<rect data-item="${it.id}" x="${fmt(it.pos.x - it.w / 2)}" y="${fmt(it.pos.y - it.d / 2)}" width="${fmt(it.w)}" height="${fmt(it.d)}" transform="rotate(${rot} ${fmt(it.pos.x)} ${fmt(it.pos.y)})" fill="${it.color ?? "#ddd"}" fill-opacity=".6" stroke="#555" stroke-width="8"/>`);
     }
   }
   if (showDisc("electric")) for (const dv of p.devices) {
@@ -79,15 +82,20 @@ export function renderPlanSvg(p: Project, viewId?: string, opts: { grid?: boolea
     const pos = devicePos(dv, wallById);
     if (!pos) continue;
     const st = DEVICE_STYLE[dv.type] ?? { c: "#000", t: "?" };
-    els.push(`<circle cx="${fmt(pos.x)}" cy="${fmt(pos.y)}" r="${dv.type === "light_ceiling" ? 90 : 70}" fill="#fff" stroke="${st.c}" stroke-width="14"/>`);
+    els.push(`<circle data-dev="${dv.id}" cx="${fmt(pos.x)}" cy="${fmt(pos.y)}" r="${dv.type === "light_ceiling" ? 90 : 70}" fill="#fff" stroke="${st.c}" stroke-width="14"/>`);
     if (st.t) els.push(`<text x="${fmt(pos.x)}" y="${fmt(pos.y + 25)}" font-size="70" text-anchor="middle" font-family="Arial" fill="${st.c}">${st.t}</text>`);
   }
   if (showDisc("electric")) for (const c of p.cables) {
     els.push(`<polyline points="${c.path.map((q) => `${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="none" stroke="#c00" stroke-width="20"/>`);
   }
-  const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
+  const xs = pts.length ? pts.map((q) => q.x) : [0, 5000], ys = pts.length ? pts.map((q) => q.y) : [0, 4000];
   const m = 600;
   const x0 = Math.min(...xs) - m, y0 = Math.min(...ys) - m, w = Math.max(...xs) - Math.min(...xs) + 2 * m, h = Math.max(...ys) - Math.min(...ys) + 2 * m;
+  return { els, bounds: { x0, y0, w, h } };
+}
+
+export function renderPlanSvg(p: Project, viewId?: string, opts: { grid?: boolean } = {}): string {
+  const { els, bounds: { x0, y0, w, h } } = planElements(p, viewId, opts);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${fmt(x0)} ${fmt(y0)} ${fmt(w)} ${fmt(h)}" width="${fmt(w / 8)}" height="${fmt(h / 8)}"><rect x="${fmt(x0)}" y="${fmt(y0)}" width="${fmt(w)}" height="${fmt(h)}" fill="#fff"/>${els.join("")}</svg>`;
 }
 

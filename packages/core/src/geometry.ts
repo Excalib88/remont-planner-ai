@@ -30,3 +30,27 @@ export function polygonArea(p: Pt[]): number {
   }
   return Math.abs(s) / 2;
 }
+
+const near = (a: Pt, b: Pt, eps = 1) => Math.abs(a.x - b.x) <= eps && Math.abs(a.y - b.y) <= eps;
+
+/** Контур стены с достроенными углами: в узле, где сходятся неколлинеарные стены, конец удлиняется на половину толщины соседа. */
+export function wallPolygonJoined(w: Wall, all: Wall[]): Pt[] {
+  const d = wallDir(w);
+  const ext = (end: Pt) => {
+    let e = 0;
+    for (const o of all) {
+      if (o.id === w.id) continue;
+      if (!(near(o.a, end) || near(o.b, end))) continue;
+      const od = wallDir(o);
+      if (Math.abs(od.x * d.y - od.y * d.x) < 0.1) continue; // коллинеарны
+      e = Math.max(e, o.thickness / 2);
+    }
+    return e;
+  };
+  const ea = ext(w.a), eb = ext(w.b);
+  return wallPolygon({
+    a: { x: w.a.x - d.x * ea, y: w.a.y - d.y * ea },
+    b: { x: w.b.x + d.x * eb, y: w.b.y + d.y * eb },
+    thickness: w.thickness,
+  });
+}
