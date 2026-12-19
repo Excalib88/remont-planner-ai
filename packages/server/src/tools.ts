@@ -1,0 +1,170 @@
+import { z } from "zod";
+import { COLLECTIONS, devicePos, polygonArea, renderPlanSvg, wallLength, type Op, type Project, type Store } from "@rpai/core";
+
+export interface ToolDef {
+  name: string;
+  description: string;
+  shape: z.ZodRawShape;
+  readOnly?: boolean;
+  run: (store: Store, args: any) => unknown;
+}
+
+const Pt = z.object({ x: z.number(), y: z.number() });
+const Coll = z.enum(COLLECTIONS);
+const PREFIX: Record<string, string> = { walls: "w", openings: "o", rooms: "r", items: "i", devices: "d", circuits: "c", cables: "k", views: "v" };
+
+export function nextId(p: Project, collection: string): string {
+  const used = new Set((p[collection as keyof Project] as { id: string }[]).map((e) => e.id));
+  for (let n = used.size + 1; ; n++) {
+    const id = `${PREFIX[collection] ?? "e"}${n}`;
+    if (!used.has(id)) return id;
+  }
+}
+
+const add = (collection: string, element: Record<string, unknown>): Op => ({ op: "add", collection: collection as never, element: element as never });
+
+export const tools: ToolDef[] = [
+  {
+    name: "get_project_summary", readOnly: true,
+    description: "Сводка проекта: уровни, комнаты и площади, число стен/проёмов/устройств, виды.",
+    shape: {},
+    run: (s) => {
+      const p = s.project;
+      return {
+        name: p.name,
+        levels: p.levels,
+        counts: Object.fromEntries(COLLECTIONS.map((c) => [c, p[c].length])),
+        rooms: p.rooms.map((r) => ({ id: r.id, name: r.name, areaM2: r.outline ? +(polygonArea(r.outline) / 1e6).toFixed(2) : null })),
+        views: p.views.map((v) => ({ id: v.id, name: v.name, mode: v.mode })),
+      };
+    },
+  },
+  {
+    name: "list_elements", readOnly: true,
+    description: "Список элементов коллекции (walls, openings, rooms, items, devices, circuits, cables, views). Фильтры: stage, room, wall.",
+    shape: { collection: Coll, stage: z.string().optional(), wall: z.string().optional(), limit: z.number().int().positive().max(500).default(100) },
+    run: (s, a) => {
+      let list = s.project[a.collection as keyof Project] as unknown as Record<string, any>[];
+      if (a.stage) list = list.filter((e) => e.stage === a.stage);
+      if (a.wall) list = list.filter((e) => e.wall === a.wall || e.host?.wall === a.wall);
+      return { total: list.length, items: list.slice(0, a.limit) };
+    },
+  },
+  {
+    name: "get_element", readOnly: true, description: "Один элемент по коллекции и id.",
+    shape: { collection: Coll, id: z.string() },
+    run: (s, a) => {
+      const e = (s.project[a.collection as keyof Project] as unknown as { id: string }[]).find((x) => x.id === a.id);
+      if (!e) throw new Error(`${a.collection}/${a.id} не найден`);
+      return e;
+    },
+  },
+  {
+    name: "add_wall",
+    description: "Добавить стену по оси a→b (мм). thickness — толщина, stage: existing|demolition|rough|finish.",
+    shape: { a: Pt, b: Pt, thickness: z.number().positive().default(100), height: z.number().positive().optional(), stage: z.string().default("rough"), material: z.string().optional(), id: z.string().optional() },
+    run: (s, a) => {
+      const id = a.id ?? nextId(s.project, "walls");
+      s.apply([add("walls", { id, a: a.a, b: a.b, thickness: a.thickness, stage: a.stage, ...(a.height ? { height: a.height } : {}), ...(a.material ? { material: a.material } : {}) })], `стена ${id}`);
+      return { id };
+    },
+  },
+  {
+    name: "add_wall_loop",
+    description: "Замкнутый контур стен по точкам (ось), с общей толщиной; создаёт N стен и, если задано name, комнату. Точки — оси стен.",
+    shape: { points: z.array(Pt).min(3), thickness: z.number().positive().default(100), stage: z.string().default("rough"), name: z.string().optional() },
+    run: (s, a) => {
+      const ops: Op[] = [];
+      const ids: string[] = [];
+      let tmp = s.project;
+      const used = new Set(tmp.walls.map((w) => w.id));
+      let n = used.size;
+      for (let i = 0; i < a.points.length; i++) {
+        let id: string;
+        do id = `w${++n}`; while (used.has(id));
+        used.add(id); ids.push(id);
+        ops.push(add("walls", { id, a: a.points[i], b: a.points[(i + 1) % a.points.length], thickness: a.thickness, stage: a.stage }));
+      }
+      if (a.name) {
+        const rid = nextId(s.project, "rooms");
+        ops.push(add("rooms", { id: rid, name: a.name, walls: ids, outline: a.points }));
+      }
+      s.apply(ops, `контур${a.name ? ` «${a.name}»` : ""}`);
+      return { walls: ids };
+    },
+  },
+  {
+    name: "update_element", description: "Изменить поля элемента (patch). Например move_wall: patch {a:{x,y}, b:{x,y}}; смена толщины/стадии.",
+    shape: { collection: Coll, id: z.string(), patch: z.record(z.unknown()) },
+    run: (s, a) => { s.apply([{ op: "update", collection: a.collection, id: a.id, patch: a.patch }], `правка ${a.collection}/${a.id}`); return { ok: true }; },
+  },
+  {
+    name: "delete_element", description: "Удалить элемент. Для стены удаляются и её проёмы.",
+    shape: { collection: Coll, id: z.string() },
+    run: (s, a) => {
+      const ops: Op[] = [];
+      if (a.collection === "walls") for (const o of s.project.openings) if (o.wall === a.id) ops.push({ op: "remove", collection: "openings", id: o.id });
+      ops.push({ op: "remove", collection: a.collection, id: a.id });
+      s.apply(ops, `удаление ${a.collection}/${a.id}`);
+      return { removed: ops.length };
+    },
+  },
+  {
+    name: "add_opening", description: "Проём в стене: door|window|passage. offset — от начала стены (a) до края проёма, мм.",
+    shape: { wall: z.string(), kind: z.enum(["door", "window", "passage"]), offset: z.number().min(0), width: z.number().positive(), height: z.number().positive().optional(), sill: z.number().min(0).optional(), hinge: z.enum(["start", "end"]).optional(), stage: z.string().default("rough") },
+    run: (s, a) => {
+      const w = s.project.walls.find((x) => x.id === a.wall);
+      if (!w) throw new Error(`стена ${a.wall} не найдена`);
+      if (a.offset + a.width > wallLength(w) + 0.5) throw new Error(`проём выходит за стену (длина ${Math.round(wallLength(w))})`);
+      const id = nextId(s.project, "openings");
+      s.apply([add("openings", { id, wall: a.wall, kind: a.kind, offset: a.offset, width: a.width, height: a.height ?? (a.kind === "window" ? 1400 : 2100), sill: a.sill ?? (a.kind === "window" ? 900 : 0), stage: a.stage, ...(a.hinge ? { hinge: a.hinge } : {}) })], `проём ${id}`);
+      return { id };
+    },
+  },
+  {
+    name: "place_device", description: "Электроточка. type: socket|socket2|switch|passthrough|tv|lan|light_ceiling|light_wall|panel|lowv|pe_box. На стене: wall+offset+z; на потолке: x,y (z по умолчанию 2700).",
+    shape: { type: z.string(), wall: z.string().optional(), offset: z.number().min(0).optional(), z: z.number().optional(), x: z.number().optional(), y: z.number().optional(), circuit: z.string().optional(), label: z.string().optional(), stage: z.string().default("rough") },
+    run: (s, a) => {
+      const id = nextId(s.project, "devices");
+      const host = a.wall ? { wall: a.wall, offset: a.offset ?? 0, z: a.z ?? 300 } : { pos: { x: a.x, y: a.y, z: a.z ?? 2700 } };
+      if (a.wall && !s.project.walls.some((w) => w.id === a.wall)) throw new Error(`стена ${a.wall} не найдена`);
+      s.apply([add("devices", { id, type: a.type, host, stage: a.stage, ...(a.circuit ? { circuit: a.circuit } : {}), ...(a.label ? { label: a.label } : {}) })], `устройство ${id}`);
+      return { id };
+    },
+  },
+  {
+    name: "place_item", description: "Мебель/предмет: центр (x,y), размеры w×d×h, поворот rot (град), z — низ над полом.",
+    shape: { name: z.string(), x: z.number(), y: z.number(), w: z.number().positive(), d: z.number().positive(), h: z.number().positive(), rot: z.number().default(0), z: z.number().default(0), color: z.string().optional() },
+    run: (s, a) => {
+      const id = nextId(s.project, "items");
+      s.apply([add("items", { id, name: a.name, pos: { x: a.x, y: a.y }, w: a.w, d: a.d, h: a.h, rot: a.rot, z: a.z, stage: "furniture", ...(a.color ? { color: a.color } : {}) })], `предмет ${a.name}`);
+      return { id };
+    },
+  },
+  {
+    name: "query_nearby", readOnly: true, description: "Что рядом с точкой (x,y) в радиусе мм: стены (расстояние до оси), устройства, предметы.",
+    shape: { x: z.number(), y: z.number(), radius: z.number().positive().default(1000) },
+    run: (s, a) => {
+      const p = s.project, walls = new Map(p.walls.map((w) => [w.id, w]));
+      const near = (q: { x: number; y: number }) => Math.hypot(q.x - a.x, q.y - a.y) <= a.radius;
+      const segDist = (w: (typeof p.walls)[number]) => {
+        const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, l2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((a.x - w.a.x) * dx + (a.y - w.a.y) * dy) / l2));
+        return Math.hypot(w.a.x + t * dx - a.x, w.a.y + t * dy - a.y);
+      };
+      return {
+        walls: p.walls.map((w) => ({ id: w.id, dist: Math.round(segDist(w)) })).filter((w) => w.dist <= a.radius).sort((x, y) => x.dist - y.dist),
+        devices: p.devices.filter((d) => { const q = devicePos(d, walls); return q && near(q); }).map((d) => d.id),
+        items: p.items.filter((i) => near(i.pos)).map((i) => i.id),
+      };
+    },
+  },
+  {
+    name: "render", readOnly: true, description: "2D-план проекта в SVG для вида (view: existing|demolition|rough|electric|finish|furniture). grid=true — сетка 1 м.",
+    shape: { view: z.string().default("electric"), grid: z.boolean().default(false) },
+    run: (s, a) => ({ svg: renderPlanSvg(s.project, a.view, { grid: a.grid }) }),
+  },
+  { name: "undo", description: "Отменить последнюю правку.", shape: {}, run: (s) => ({ undone: s.undo() }) },
+  { name: "redo", description: "Повторить отменённую правку.", shape: {}, run: (s) => ({ redone: s.redo() }) },
+  { name: "history", readOnly: true, description: "Журнал правок.", shape: {}, run: (s) => ({ history: s.history() }) },
+];

@@ -1,0 +1,11 @@
+{
+  "name": "@rpai/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "bin": { "rpai-mcp": "src/stdio.ts" },
+  "scripts": { "test": "vitest run", "typecheck": "tsc --noEmit", "start": "tsx src/main.ts", "mcp": "tsx src/stdio.ts" },
+  "dependencies": { "@rpai/core": "*", "@rpai/importers": "*", "@modelcontextprotocol/sdk": "^1.17.0", "ws": "^8.18.0", "zod": "^3.23.8", "tsx": "^4.19.0" },
+  "devDependencies": { "@types/node": "^22.0.0", "@types/ws": "^8.5.0", "typescript": "^5.6.0", "vitest": "^2.1.0" }
+}
