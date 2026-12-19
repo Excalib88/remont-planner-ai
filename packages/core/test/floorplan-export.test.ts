@@ -39,3 +39,16 @@ describe("экспорт во входные файлы floorplan-to-3d-house", 
     for (const v of Object.values(layout.grading)) expect(Number.isFinite(v)).toBe(true);
   });
 });
+
+describe("камеры изнутри для страницы плагина", () => {
+  const { project } = toFloorplan(load()) as unknown as { project: { views: Record<string, { pos: number[]; tgt: number[] }>; walk_spawn: number[] } };
+  it("обход стартует внутри квартиры (в прихожей), а не на улице", () => {
+    const [x, z] = project.walk_spawn as [number, number]; expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(7.32); expect(z).toBeGreaterThan(0); expect(z).toBeLessThan(13.15);
+  });
+  it("виды «Кухня-гостиная» и «Прихожая» — на уровне глаз внутри габаритов, взгляд направлен внутрь", () => {
+    for (const k of ["street", "garden"]) { const v = project.views[k]!; expect(v.pos[1]).toBeCloseTo(1.6, 3); expect(v.pos[0]!).toBeGreaterThan(0); expect(v.pos[0]!).toBeLessThan(7.32); expect(v.pos[2]!).toBeGreaterThan(0); expect(v.pos[2]!).toBeLessThan(13.15); }
+  });
+  it("общий вид и «сверху» смотрят на центр квартиры", () => {
+    for (const k of ["aerial", "interior", "top"]) { const t = project.views[k]!.tgt; expect(t[0]!).toBeCloseTo(3.66, 1); expect(t[2]!).toBeCloseTo(6.575, 1); }
+  });
+});

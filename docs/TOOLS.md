@@ -39,7 +39,7 @@
 ```
 python validate_layout.py project.json site3d/layout.json --md qa.md
 python plan2d_simple.py site3d/layout.json site3d/site.json export/plan_v1.png
-python build_page.py project.json          # 3D-страница site3d/page.html (открывать по http, не file://)
+python build_page.py project.json          # либо проще: python scripts/floorplan_page.py (из корня репы)
 PROJECT_JSON=project.json python sun_report.py export/sun
 ```
 

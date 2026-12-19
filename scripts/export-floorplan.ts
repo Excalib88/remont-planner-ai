@@ -44,7 +44,11 @@ export function toFloorplan(p: Project) {
     meta: { mode: "redesign", pitch: 0, area_total: area, area_habitacao: area, plot_area: Math.round((rect[2]! - rect[0]! + 2 * pad) * (rect[3]! - rect[1]! + 2 * pad)), setback_min: 0, cut_x: rect[0]! - pad, wall_t: { ext: Math.max(...walls.map((w) => m(w.thickness))), int: [...new Set(walls.map((w) => m(w.thickness)))].sort() }, title: p.name },
     blocks: { flat: { name: p.name, rect, level: 0, area } }, walls: wallOut, columns: [], roofs: [{ rect, eave: m(p.levels[0]?.height ?? 2700), name: "flat" }], floors, stairs: [], rooms, paths: [], porches: [], ext_stairs: [], furniture, slats: [], room_lights: [],
   };
-  const project = { name: p.name, subtitle: "Квартира из remont-planner-ai", eyebrow: "Экспорт", lang: "en", location: { lat: 55.75, lon: null, address: null }, show_address_on_page: false, north_deg: 0, plan_scale: 100, area_limit: null, setback_min: 0, mode: "redesign" };
+  // камеры «изнутри»: плагин рассчитан на дом на участке, поэтому виды и точку старта обхода задаём сами
+  const cx = (rect[0]! + rect[2]!) / 2, cz = (rect[1]! + rect[3]!) / 2, hall = p.rooms.find((r) => /прихож/i.test(r.name) && r.outline), hc = hall ? { x: m(cen(hall).x), y: m(cen(hall).y) } : { x: cx, y: cz };
+  const living = p.rooms.find((r) => /кухня|гостин/i.test(r.name) && r.outline), lc = living ? { x: m(cen(living).x), y: m(cen(living).y) } : { x: cx, y: cz };
+  const views = { aerial: { pos: [cx - 7, 13, rect[3]! + 6], tgt: [cx, 0, cz] }, interior: { pos: [cx, 17, rect[3]! + 2], tgt: [cx, 0, cz] }, top: { pos: [cx, 30, cz + 0.01], tgt: [cx, 0, cz] }, street: { pos: [lc.x + 1.5, 1.6, lc.y + 2.2], tgt: [lc.x - 2, 1.0, lc.y - 1.5] }, garden: { pos: [hc.x, 1.6, hc.y + 2.5], tgt: [hc.x, 1.1, hc.y - 3] } };
+  const project = { views, walk_spawn: [hc.x, hc.y], name: p.name, subtitle: "Квартира из remont-planner-ai", eyebrow: "Экспорт", lang: "en", location: { lat: 55.75, lon: null, address: null }, show_address_on_page: false, north_deg: 0, plan_scale: 100, area_limit: null, setback_min: 0, mode: "redesign" };
   const site = { meta: { scale: "1:100", ffl: 0, origin_pt: [0, 0], note: "Экспорт из remont-planner-ai; участка нет." }, ground: { x0: rect[0]! - 10, x1: rect[2]! + 10, z0: rect[1]! - 10, z1: rect[3]! + 10 }, walls: [], roof: [], boundary: plot, spots: [], trees: [], openings: [] };
   void wm;
   return { layout, project, site };
