@@ -66,3 +66,15 @@ export function userTexture(dataUrl: string, meters = 1): THREE.Texture {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1 / meters, 1 / meters);
   userCache.set(key, t); return t;
 }
+
+import { libById } from "./textureLib.js";
+const libCache = new Map<string, { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap?: THREE.Texture }>();
+/** Параметры материала для фото-текстуры из библиотеки (цвет + нормали + шероховатость). */
+export function libParams(id: string): { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap?: THREE.Texture; normalScale: THREE.Vector2 } | null {
+  const t = libById(id); if (!t) return null;
+  if (!libCache.has(id)) {
+    const L = new THREE.TextureLoader(), ld = (k: string, srgb: boolean) => { const x = L.load(`/textures/${id}_${k}.jpg`); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(1 / t.scale, 1 / t.scale); x.anisotropy = 8; if (srgb) x.colorSpace = THREE.SRGBColorSpace; return x; };
+    libCache.set(id, { map: ld("color", true), normalMap: ld("normal", false), ...(t.rough ? { roughnessMap: ld("rough", false) } : {}) });
+  }
+  return { ...libCache.get(id)!, normalScale: new THREE.Vector2(0.8, 0.8) };
+}

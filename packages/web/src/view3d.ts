@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { buildModel, buildDevice, glbModel } from "./models3d.js";
-import { floorTexture, wallTexture, userTexture } from "./textures.js";
+import { floorTexture, wallTexture, userTexture, libParams } from "./textures.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { DEVICE_INFO, inferKind, FIXTURES, PIPE_COLOR, PIPE_NAME, devicePos3, fixtureBox, wallBoxes, type Project } from "@rpai/core";
 
@@ -79,15 +79,16 @@ export function mount3d(host: HTMLElement): View3D {
       {
         const type = r.floorType ?? (/ванн|санузел|туалет|wc/i.test(r.name) ? "tile" : "laminate");
         const col = r.floorColor ?? (type === "tile" ? "#d9dde0" : type === "carpet" ? "#9b9187" : type === "concrete" ? "#9a9a98" : "#c8a27a");
-        const map = type === "custom" ? tex(r.floorTexture) : floorTexture(type, col);
-        const fm = new THREE.Mesh(g, S(map ? 0xffffff : col, { map, roughness: type === "tile" ? 0.25 : 0.55, side: THREE.DoubleSide }));
+        const lib = type.startsWith("lib:") ? libParams(type.slice(4)) : null;
+        const map = lib ? null : type === "custom" ? tex(r.floorTexture) : floorTexture(type, col);
+        const fm = new THREE.Mesh(g, S(map || lib ? 0xffffff : col, lib ? { ...lib, roughness: 1, side: THREE.DoubleSide } : { map, roughness: type === "tile" ? 0.25 : 0.55, side: THREE.DoubleSide }));
         fm.receiveShadow = true; fm.userData.floor = true; root.add(tag(fm, `${r.name}: пол`));
       }
       { // обшивка стен комнаты: цвет, обои, плитка — с вырезами под окна и двери
-        const wtype = r.wallType ?? "paint", wcol = r.wallColor ?? "#ece8df", map = wtype === "custom" ? tex(r.wallTexture) : wallTexture(wtype, wcol);
+        const wtype = r.wallType ?? "paint", wcol = r.wallColor ?? "#ece8df", wlib = wtype.startsWith("lib:") ? libParams(wtype.slice(4)) : null, map = wlib ? null : wtype === "custom" ? tex(r.wallTexture) : wallTexture(wtype, wcol);
         const H = Math.max(...r.walls.map((id) => p.walls.find((w) => w.id === id)?.height ?? 2700), 2400);
         const o = r.outline, area = o.reduce((s2, q, i) => s2 + (q.x * o[(i + 1) % o.length]!.y - o[(i + 1) % o.length]!.x * q.y), 0);
-        const mat = S(map ? 0xffffff : wcol, { map, roughness: wtype === "tile" ? 0.2 : 0.92, side: THREE.DoubleSide, transparent: opts.wallsOpacity < 1, opacity: opts.wallsOpacity, depthWrite: opts.wallsOpacity >= 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+        const mat = S(map || wlib ? 0xffffff : wcol, { ...(wlib ?? {}), map: wlib?.map ?? map, roughness: wlib ? 1 : wtype === "tile" ? 0.2 : 0.92, side: THREE.DoubleSide, transparent: opts.wallsOpacity < 1, opacity: opts.wallsOpacity, depthWrite: opts.wallsOpacity >= 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
         for (let i = 0; i < o.length; i++) {
           const a = o[i]!, b2 = o[(i + 1) % o.length]!, L = Math.hypot(b2.x - a.x, b2.y - a.y); if (L < 150) continue;
           const dx = (b2.x - a.x) / L, dy = (b2.y - a.y) / L, nx = area > 0 ? dy : -dy, ny = area > 0 ? -dx : dx; // внутрь
@@ -164,7 +165,8 @@ export function mount3d(host: HTMLElement): View3D {
       const n = nearestWallDir(it.pos.x, it.pos.y); let bk = 0, bd = -2;
       for (let k = 0; k < 4; k++) { const a2 = th + (k * Math.PI) / 2, dp = -Math.sin(a2) * n.x + Math.cos(a2) * n.y; if (dp > bd + 1e-6) { bd = dp; bk = k; } }
       th += (bk * Math.PI) / 2;
-      const tx = tex(it.texture); if (tx) mdl.traverse((o) => { const mm = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm && "map" in mm && mm.color) { mm.map = tx; mm.color.set(0xffffff); mm.needsUpdate = true; } });
+      const ilib = it.texture?.startsWith("lib:") ? libParams(it.texture.slice(4)) : null, tx = ilib ? null : tex(it.texture);
+      if (tx || ilib) mdl.traverse((o) => { const me = o as THREE.Mesh; const mm = me.material as THREE.MeshStandardMaterial | undefined; if (me.isMesh && mm && mm.color && !mm.transparent && mm.metalness < 0.5 && me.userData.keep !== true) { mm.color.set(0xffffff); if (ilib) { mm.map = ilib.map; mm.normalMap = ilib.normalMap; if (ilib.roughnessMap) mm.roughnessMap = ilib.roughnessMap; } else mm.map = tx; mm.needsUpdate = true; } });
       mdl.position.copy(P(it.pos.x, it.pos.y, it.z)); mdl.rotation.y = -th;
       root.add(tag(mdl, `${it.name || kind} ${it.w}×${it.d}×${it.h}, низ ${it.z}`));
     }
