@@ -116,7 +116,9 @@ export function planElements(p: Project, viewId?: string, opts: { grid?: boolean
     for (const it of p.items) {
       if (!showStage(it.stage)) continue;
       const rot = it.rot ?? 0;
-      els.push(`<rect data-item="${it.id}" x="${fmt(it.pos.x - it.w / 2)}" y="${fmt(it.pos.y - it.d / 2)}" width="${fmt(it.w)}" height="${fmt(it.d)}" transform="rotate(${rot} ${fmt(it.pos.x)} ${fmt(it.pos.y)})" fill="${it.color ?? "#ddd"}" fill-opacity=".6" stroke="#555" stroke-width="8"/>`);
+      const shaft = /шахт/i.test(it.name); // инженерная шахта (К, ОВ): тёмная, чтобы читалась на плане
+      els.push(`<rect data-item="${it.id}" x="${fmt(it.pos.x - it.w / 2)}" y="${fmt(it.pos.y - it.d / 2)}" width="${fmt(it.w)}" height="${fmt(it.d)}" transform="rotate(${rot} ${fmt(it.pos.x)} ${fmt(it.pos.y)})" fill="${shaft ? "#6b7280" : (it.color ?? "#ddd")}" fill-opacity="${shaft ? ".95" : ".6"}" stroke="${shaft ? "#111" : "#555"}" stroke-width="${shaft ? 14 : 8}"><title>${esc(it.name)}</title></rect>`);
+      if (shaft) els.push(`<text x="${fmt(it.pos.x)}" y="${fmt(it.pos.y + 45)}" font-size="${Math.min(130, it.w * 0.45)}" font-weight="bold" text-anchor="middle" font-family="Arial" fill="#fff">${esc(it.name.replace(/^Шахта\s*/i, "") || "Ш")}</text>`);
     }
   }
   for (const pp of p.pipes) {

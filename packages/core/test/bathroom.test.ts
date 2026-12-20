@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { Project, audit, layout, fixtureBox } from "../src/index.js";
+import { Project, audit, layout, fixtureBox , renderPlanSvg} from "../src/index.js";
 
 const file = resolve(dirname(fileURLToPath(import.meta.url)), "../../../examples/kv337/project.json");
 const load = (): Project => Project.parse(JSON.parse(readFileSync(file, "utf-8")));
@@ -51,5 +51,16 @@ describe("детская ванная: нормальная планировка
   it("сдвинули унитаз к ванне ближе 600 мм — правило WC-03 ловит", () => {
     const p = load(); p.items.find((i) => i.id === "i54")!.pos.x = 6300;
     expect(bathAudit(p).some((f) => f.ruleId === "WC-03" || f.ruleId === "WC-01")).toBe(true);
+  });
+});
+
+describe("шахты К и ОВ видны на плане", () => {
+  it("в обоих санузлах есть шахты К и ОВ, и на 2D-плане они нарисованы тёмными с подписью", () => {
+    const p = load(), sh = p.items.filter((i) => /шахт/i.test(i.name));
+    expect(sh.filter((i) => /К$/.test(i.name)).length).toBe(2); expect(sh.filter((i) => /ОВ$/.test(i.name)).length).toBe(2);
+    const svg = renderPlanSvg(p, "furniture");
+    for (const i of sh) expect(svg).toContain(`data-item="${i.id}"`);
+    expect((svg.match(/fill="#6b7280"/g) ?? []).length).toBe(4);
+    expect(svg).toContain(">ОВ</text>");
   });
 });
