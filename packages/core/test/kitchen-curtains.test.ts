@@ -63,9 +63,9 @@ describe("шторы: на каждом окне, с зазором до меб�
   it("диван вплотную к шторе — предупреждение, диван внутри шторы — ошибка", () => {
     const tight = load(); it_(tight, "i10").pos.y = 70 + 50 + 5 + 450 - 1; // край дивана в 5 мм от шторы
     // край дивана (rot 90: длина 1800 вдоль Y) = pos.y - 900; делаем зазор 5 мм
-    it_(tight, "i10").pos.y = 120 + 5 + 900;
+    it_(tight, "i10").pos.y = 120 + 5 + 800;
     expect(rule(tight, "CURT-02").some((f) => f.severity === "warn")).toBe(true);
-    const inside = load(); it_(inside, "i10").pos.y = 70 + 900;
+    const inside = load(); it_(inside, "i10").pos.y = 70 + 800;
     expect(rule(inside, "CURT-02").some((f) => f.severity === "error")).toBe(true);
   });
   it("низкая мебель у окна: штора короче и начинается выше стола; высокая — обходится сбоку", () => {
