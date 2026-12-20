@@ -41,7 +41,7 @@ describe("кухня: верхние шкафы над холодильнико�
 describe("шторы: на каждом окне, с зазором до мебели", () => {
   it("у каждого окна в демо есть штора, штора шире окна", () => {
     const p = load(), spots = curtainSpots(p);
-    expect(spots.length).toBeGreaterThanOrEqual(8);
+    expect(spots.length).toBeGreaterThanOrEqual(7); // o26 — не окно, а недорисованная стена: убран (ответ пользователя)
     for (const s of spots) expect(hasCurtain(p, s), `${s.opening.id} ${s.room.name}`).toBe(true);
     expect(rule(p, "CURT-01")).toEqual([]);
   });

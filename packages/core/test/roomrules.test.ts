@@ -111,3 +111,15 @@ describe("newConflicts: что принесла правка", () => {
     const c = structuredClone(a); item(c, "Тумба", 300, 3600, 400, 400, 550); expect(newConflicts(a, c).filter((x) => x.severity === "error")).toEqual([]);
   });
 });
+
+describe("PATH-02: главный проход 900 мм в кухне-гостиной", () => {
+  const room = (tx: number, ty: number) => {
+    const p = mkRoom("Кухня-гостиная", 4200, 4200);
+    door(p, "w3", 3000, 900, { kind: "passage" }); door(p, "w2", 1500, 800);
+    sinkAt(p, 300); hobAt(p, 900); fridgeAt(p, 1530);
+    item(p, "Обеденный стол", tx, ty, 1200, 800, 750);
+    return p;
+  };
+  it("стол вплотную к линии (между ним и плитой 500 мм) — PATH-02", () => { expect(f(room(900, 1350), "PATH-02").length).toBeGreaterThan(0); });
+  it("стол в стороне от входа и линии — PATH-02 нет", () => { expect(f(room(2800, 2700), "PATH-02")).toEqual([]); });
+});

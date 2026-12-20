@@ -54,7 +54,7 @@ export function roomRules(p: Project, c: RoomRuleCtx): void {
 
   for (const r of p.rooms) {
     if (!r.outline) continue;
-    const here = inRoom(r), blockers = here.filter((q) => FLOORED(q) && !IGN.has(q.kind) && !isSmall(q) && q.item.h >= 300 && (q.item.z ?? 0) < 300);
+    const here = inRoom(r), blockers = here.filter((q) => FLOORED(q) && !IGN.has(q.kind) && !isSmall(q) && !(q.kind === "side_table" && /туалетн/i.test(q.item.name)) && q.item.h >= 300 && (q.item.z ?? 0) < 300);
 
     // ---------- кухня ----------
     if (isKitchen(r)) {
@@ -133,6 +133,15 @@ export function roomRules(p: Project, c: RoomRuleCtx): void {
         const g = makeGrid(r.outline, blockers.map((q) => q.pts), 50), dist = distanceField(g), seen = reach(g, dist, 290 + g.step / 2, [cellOf(g, pts[0]!.q)]);
         const got = (q: Pt, tol = 400) => { const [ci, cj] = cellOf(g, q), R = Math.ceil(tol / g.step); for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const i = ci + di, j = cj + dj; if (i >= 0 && j >= 0 && i < g.nx && j < g.ny && seen[j * g.nx + i] && Math.hypot(di, dj) * g.step <= tol) return true; } return false; };
         for (const x of pts.slice(1)) if (!got(x.q, 250)) add("PATH-01", `В «${r.name}» нет прохода шириной 600 мм между дверями ${pts[0]!.o.id} и ${x.o.id}: путь перекрыт мебелью.`, x.o.id);
+        if (/кухн|гостин/i.test(r.name) && pts.length > 1) { // главный проход 900 мм от самого широкого входа до приборов и других дверей
+          const wide = pts.reduce((a, b) => (b.o.width > a.o.width ? b : a)), R9 = 450 + g.step / 2, [ci, cj] = cellOf(g, wide.q), seeds: [number, number][] = [];
+          for (let dj = -12; dj <= 12; dj++) for (let di = -12; di <= 12; di++) { const i = ci + di, j = cj + dj; if (i >= 0 && j >= 0 && i < g.nx && j < g.ny && dist[j * g.nx + i]! >= R9) seeds.push([i, j]); }
+          if (seeds.length) {
+            const s9 = reach(g, dist, R9, seeds), got9 = (q: Pt, tol: number) => { const [a, b] = cellOf(g, q), Rr = Math.ceil(tol / g.step); for (let dj = -Rr; dj <= Rr; dj++) for (let di = -Rr; di <= Rr; di++) { const i = a + di, j = b + dj; if (i >= 0 && j >= 0 && i < g.nx && j < g.ny && s9[j * g.nx + i] && Math.hypot(di, dj) * g.step <= tol) return true; } return false; };
+            for (const q of here.filter((z) => ["kitchen_hob", "kitchen_sink", "fridge"].includes(z.kind) && FLOORED(z))) { const fp = { x: q.item.pos.x + q.f.x * (q.d / 2 + 450), y: q.item.pos.y + q.f.y * (q.d / 2 + 450) }; if (pointInPoly(fp, r.outline) && !got9(fp, 450)) add("PATH-02", `В «${r.name}» нет прохода 900 мм от входа к «${nm(q)}»: мебель сужает путь.`, q.item.id); }
+            for (const x of pts) if (x !== wide && !got9(x.q, 650)) add("PATH-02", `В «${r.name}» нет прохода 900 мм от входа ${wide.o.id} к двери ${x.o.id}.`, x.o.id);
+          }
+        }
         for (const q of here.filter((z) => ["wardrobe", "desk", "sink", "sink_pedestal", "sink_wall", "sink_counter", "toilet", "toilet_wall", "washer", "kitchen_sink", "kitchen_hob", "fridge"].includes(z.kind) && FLOORED(z) && (z.item.z ?? 0) < 100)) {
           const fp = { x: q.item.pos.x + q.f.x * (q.d / 2 + 350), y: q.item.pos.y + q.f.y * (q.d / 2 + 350) }; if (!pointInPoly(fp, r.outline)) continue;
           if (!got(fp, 300)) add("PATH-01", `К «${nm(q)}» в «${r.name}» не подойти: перед ним нет прохода шириной 600 мм от двери.`, q.item.id, "warn");
