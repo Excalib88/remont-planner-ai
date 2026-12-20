@@ -22,3 +22,8 @@ export * from "./knowledge.js";
 export * from "./curtains.js";
 export * from "./devicecheck.js";
 export * from "./ffe.js";
+export * from "./autolayout.js";
+export * from "./freespace.js";
+export * from "./doorgeom.js";
+export * from "./kitchenrun.js";
+export * from "./conflicts.js";

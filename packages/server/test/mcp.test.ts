@@ -61,3 +61,33 @@ describe("MCP", () => {
     expect(store.project.openings).toHaveLength(1);
   });
 });
+
+describe("MCP: конфликты и оптимизаторы", () => {
+  const room = async () => {
+    const c = await connect();
+    await c.call("add_wall_loop", { name: "Спальня", thickness: 100, points: [{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 4000 }, { x: 0, y: 4000 }] });
+    return c;
+  };
+  it("предмет, поставленный в стену или в другой предмет, сразу возвращает conflicts", async () => {
+    const { call } = await room();
+    const a = await call("place_item", { name: "Кровать 160×200", x: 2000, y: 2000, w: 1600, d: 2000, h: 500 });
+    expect(a.data.conflicts).toBeUndefined();
+    const b = await call("place_item", { name: "Шкаф", x: 2000, y: 2200, w: 1500, d: 600, h: 2400 });
+    expect(b.data.conflicts.items.map((x: { rule: string }) => x.rule)).toContain("PASS-04");
+  });
+  it("правка без последствий не добавляет conflicts; чтение не проверяется", async () => {
+    const { call } = await room();
+    const a = await call("place_item", { name: "Кровать 160×200", x: 2000, y: 1400, w: 1600, d: 2000, h: 500 });
+    expect(a.data.conflicts).toBeUndefined(); expect((await call("get_project_summary")).data.conflicts).toBeUndefined();
+  });
+  it("optimize_doors и solve_room_layout: без apply проект не меняется, с apply — меняется", async () => {
+    const { call, store } = await room();
+    await call("add_opening", { wall: "w1", kind: "door", offset: 1500, width: 800, hinge: "start", room: "r1" });
+    await call("place_item", { name: "Тумба-шкаф", x: 1600, y: 700, w: 200, d: 200, h: 1800 });
+    const before = JSON.stringify(store.project.openings);
+    const dry = await call("optimize_doors", { apply: false }); expect(dry.data.changes.length).toBe(1); expect(JSON.stringify(store.project.openings)).toBe(before);
+    const real = await call("optimize_doors", { apply: true }); expect(real.data.applied).toBe(true); expect(JSON.stringify(store.project.openings)).not.toBe(before);
+    await call("place_item", { name: "Кровать 160×200", x: 2000, y: 2000, w: 1600, d: 2000, h: 500 });
+    const solved = await call("solve_room_layout", { room: "r1", apply: true, starts: 2 }); expect(solved.data.costAfter).toBeLessThanOrEqual(solved.data.costBefore);
+  });
+});

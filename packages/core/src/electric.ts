@@ -11,6 +11,19 @@ export function routePath(a: Pt3, b: Pt3, ceilingZ: number): Pt3[] {
   return pts.filter((q, i) => i === 0 || dist3(q, pts[i - 1]!) > 0.5);
 }
 
+/** Длина маршрута: сумма манхэттенских расстояний в плане (трасса идёт по потолку «лесенкой») плюс вертикальные спуски. */
+const manh = (a: Pt3, b: Pt3) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z);
+export const chainLength = (start: Pt3, pts: Pt3[], order: number[]): number => { let L = 0, cur = start; for (const i of order) { L += manh(cur, pts[i]!); cur = pts[i]!; } return L; };
+/** Порядок обхода точек цепи от щита с наименьшей длиной кабеля: ближайший сосед, затем улучшение 2-opt и перестановкой точек (для цепочки из ≤ 8 точек — полный перебор). */
+export function optimalChain(start: Pt3, pts: Pt3[]): number[] {
+  const n = pts.length; if (n <= 1) return pts.map((_, i) => i);
+  if (n <= 8) { let best: number[] = [], bl = Infinity; const rec = (cur: number[], rest: number[]) => { if (!rest.length) { const l = chainLength(start, pts, cur); if (l < bl - 1e-9) { bl = l; best = cur; } return; } for (let i = 0; i < rest.length; i++) rec([...cur, rest[i]!], [...rest.slice(0, i), ...rest.slice(i + 1)]); }; rec([], pts.map((_, i) => i)); return best; }
+  const left = pts.map((_, i) => i), order: number[] = []; let cur = start;
+  while (left.length) { let bi = 0, bd = Infinity; left.forEach((j, ii) => { const d = manh(cur, pts[j]!); if (d < bd) { bd = d; bi = ii; } }); const j = left.splice(bi, 1)[0]!; order.push(j); cur = pts[j]!; }
+  for (let improved = true, guard = 0; improved && guard < 50; guard++) { improved = false; for (let i = 0; i < n - 1; i++) for (let j = i + 1; j < n; j++) { const cand = [...order.slice(0, i), ...order.slice(i, j + 1).reverse(), ...order.slice(j + 1)]; if (chainLength(start, pts, cand) < chainLength(start, pts, order) - 1e-9) { order.splice(0, n, ...cand); improved = true; } } }
+  return order;
+}
+
 /** Цепочка устройств цепи (от щита или первого, ближайший сосед) → кабели между соседями. Возвращает новые кабели, существующие трассы цепи не трогает. */
 export function routeCircuit(p: Project, circuitId: string, ceilingZ = 2700): Cable[] {
   const circ = p.circuits.find((c) => c.id === circuitId);
@@ -19,19 +32,16 @@ export function routeCircuit(p: Project, circuitId: string, ceilingZ = 2700): Ca
   if (!devs.length) return [];
   const panel = p.devices.find((d) => d.type === "panel");
   const panelPos = panel ? devicePos3(p, panel) : null;
-  const left = [...devs];
-  let curPos: Pt3 = panelPos ?? left[0]!.pos;
+  let curPos: Pt3 = panelPos ?? devs[0]!.pos;
   const cables: Cable[] = [];
-  let prevId = panel?.id ?? left.shift()!.d.id;
   let k = p.cables.length;
-  while (left.length) {
-    let bi = 0, bd = Infinity;
-    left.forEach((x, i) => { const dd = Math.abs(x.pos.x - curPos.x) + Math.abs(x.pos.y - curPos.y); if (dd < bd) { bd = dd; bi = i; } });
-    const next = left.splice(bi, 1)[0]!;
+  const start: Pt3 = curPos, list = panelPos ? devs : devs.slice(1);
+  const order = optimalChain(start, list.map((x) => x.pos));
+  for (const i of order) {
+    const next = list[i]!;
     cables.push({ id: `k${++k}`, level: "L1", stage: "rough", circuit: circuitId, cable: circ.cable, laying: "ceiling", path: routePath(curPos, next.pos, ceilingZ) });
-    curPos = next.pos; prevId = next.d.id;
+    curPos = next.pos;
   }
-  void prevId;
   return cables;
 }
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ProjectManager } from "./projects.js";
-import { COLLECTIONS, billOfMaterials, billToCsv, cableTotals, routeCircuit, routePipes, pipeTotals, checkProject, panelCalc, panelSvg, panelFrontSvg, planLighting, lightingDevices, estimate, wallTileLayouts, audit, KB, panelLayout, tileLayout, tileLayoutSvg, drawingPackageHtml, toDxf, cableJournalCsv, devicePos, polygonArea, renderPlanSvg, wallLength, type Op, type Project, type Store } from "@rpai/core";
+import { COLLECTIONS, billOfMaterials, billToCsv, cableTotals, routeCircuit, routePipes, pipeTotals, checkProject, panelCalc, panelSvg, panelFrontSvg, planLighting, lightingDevices, estimate, wallTileLayouts, audit, KB, panelLayout, tileLayout, tileLayoutSvg, drawingPackageHtml, toDxf, cableJournalCsv, devicePos, polygonArea, renderPlanSvg, wallLength, solveRoom, optimizeDoors, optimizeKitchenRun, type Op, type Project, type Store } from "@rpai/core";
 
 export interface ToolDef {
   name: string;
@@ -200,6 +200,41 @@ export const tools: ToolDef[] = [
   { name: "tile_layout", readOnly: true, description: "Раскладка плитки в комнате: размер плитки, шов, старт от центра/угла/двери; возвращает число целых и подрезанных плиток, с запасом, а svg=true — чертёж.", shape: { room: z.string(), w: z.number().default(600), h: z.number().default(600), joint: z.number().default(2), start: z.enum(["center", "corner", "door"]).default("center"), angle: z.union([z.literal(0), z.literal(45)]).default(0), svg: z.boolean().default(false) }, run: (s, a) => { const t = tileLayout(s.project, a.room, { w: a.w, h: a.h, joint: a.joint, start: a.start, angle: a.angle }); const { cells: _c, outline: _o, ...rest } = t; return { ...rest, ...(a.svg ? { svg: tileLayoutSvg(s.project, t) } : {}) }; } },
   { name: "tile_walls", readOnly: true, description: "Раскладка плитки по стенам комнаты: лист на каждую стену (вид изнутри), плитка, подрезка с размерами, проёмы, розетки и выключатели с координатами. Размер плитки по умолчанию берётся из комнаты (wallTile). start: center|corner (по горизонтали), vstart: floor|top (по вертикали), bond — смещение рядов (0, 0.5, 0.333), height — высота облицовки, мм. Печатные листы: /api/tile-walls/<комната>.html", shape: { room: z.string(), w: z.number().optional(), h: z.number().optional(), joint: z.number().optional(), height: z.number().optional(), start: z.enum(["center", "corner"]).optional(), vstart: z.enum(["floor", "top"]).optional(), bond: z.number().optional() }, run: (s, a) => { const { room, ...o } = a; return { walls: wallTileLayouts(s.project, room, o).map((w) => ({ wall: w.index, length: w.length, height: w.height, full: w.full, cut: w.cut, total: w.total, withReserve: w.withReserve, edgeLeft: w.edgeLeft, edgeRight: w.edgeRight, edgeTop: w.edgeTop, cutSizes: w.cutSizes, openings: w.openings.map((x) => x.label), marks: w.marks.length })) }; } },
   { name: "audit_plan", readOnly: true, description: "Аудит («прожарка») планировки по базе знаний: проходы и зазоры у приборов, зона открывания дверей, кухонный треугольник, санузел, спальня, площади, окна, электрика, несущие стены. Возвращает замечания с комнатой, источником и способом исправить, число пройденных проверок и ручной чек-лист. room — фильтр по названию комнаты.", shape: { room: z.string().optional(), severity: z.enum(["error", "warn", "info"]).optional() }, run: (s, a) => { const r = audit(s.project); const fs = r.findings.filter((x) => (!a.room || (x.room ?? "").toLowerCase().includes(a.room.toLowerCase())) && (!a.severity || x.severity === a.severity)); return { counts: r.counts, passed: r.passed, findings: fs, manualChecklist: r.manual.map((m) => ({ id: m.id, topic: m.topic, title: m.title, requirement: m.requirement, source: m.source })) }; } },
+  {
+    name: "solve_room_layout",
+    description: "Автоматически подобрать расстановку мебели в комнате (кровать, шкаф, стол со стулом, диван, тумбы): решатель прижимает мебель к стенам, держит проходы и зоны перед шкафами и у кровати, не закрывает окна и радиаторы, не ставит в зону открывания дверей, ориентирует диван на ТВ, стол — к окну. Фикстуры (сантехника, кухонные модули) не двигает. apply=false — только предложение (штраф до/после, список перестановок), apply=true — применить. starts — число случайных стартов (по умолчанию 8).",
+    shape: { room: z.string(), apply: z.boolean().default(false), starts: z.number().int().min(1).max(30).default(8), movable: z.array(z.string()).optional() },
+    run: (s, a) => {
+      const r = solveRoom(s.project, { room: a.room, starts: a.starts, ...(a.movable ? { movable: a.movable } : {}) });
+      if (a.apply && r.moves.length) { const ids = new Set(r.project.items.map((i) => i.id)); const ops: Op[] = r.project.items.filter((i, k) => ids.has(i.id) && JSON.stringify(i) !== JSON.stringify(s.project.items[k])).map((i) => ({ op: "update" as const, collection: "items" as const, id: i.id, patch: { pos: i.pos, rot: i.rot, ...(i.faceTo ? { faceTo: i.faceTo } : {}) } })); s.apply(ops, `автоматическая расстановка ${a.room}`); }
+      return { costBefore: Math.round(r.before), costAfter: Math.round(r.after), moves: r.moves, remainingIssues: r.detailAfter, applied: a.apply && r.moves.length > 0 };
+    },
+  },
+  {
+    name: "optimize_doors",
+    description: "Подобрать для распашных дверей сторону петель и комнату открывания: полотно не бьёт по мебели и приборам, не закрывает выключатели и розетки, не задевает соседние двери, прижимается к стене. apply=false — только список изменений.",
+    shape: { apply: z.boolean().default(false), doors: z.array(z.string()).optional() },
+    run: (s, a) => {
+      const r = optimizeDoors(s.project, a.doors);
+      if (a.apply && r.changes.length) s.apply(r.changes.map((c) => ({ op: "update" as const, collection: "openings" as const, id: c.id, patch: { hinge: c.after.hinge, room: c.after.room } })), "оптимизация открывания дверей");
+      return { changes: r.changes, applied: a.apply && r.changes.length > 0 };
+    },
+  },
+  {
+    name: "optimize_kitchen_run",
+    description: "Переставить модули кухонной линии вдоль стены в лучшем порядке (плита — рабочая зона — мойка — посудомойка — колонна — холодильник и т.п.): у плиты и мойки есть столешница, у холодильника место выложить продукты, мойка между плитой и холодильником. Верхние шкафы, вытяжки и привязанные к стене устройства переезжают вместе. После — route_pipes и route_circuits. apply=false — только предложение.",
+    shape: { room: z.string(), apply: z.boolean().default(false) },
+    run: (s, a) => {
+      const r = optimizeKitchenRun(s.project, a.room);
+      if (a.apply && (r.moves.length || r.devicesMoved.length)) {
+        const ops: Op[] = [];
+        r.project.items.forEach((i, k) => { if (JSON.stringify(i) !== JSON.stringify(s.project.items[k])) ops.push({ op: "update", collection: "items", id: i.id, patch: { pos: i.pos, w: i.w, d: i.d } }); });
+        r.project.devices.forEach((d, k) => { if (JSON.stringify(d) !== JSON.stringify(s.project.devices[k])) ops.push({ op: "update", collection: "devices", id: d.id, patch: { host: d.host } }); });
+        s.apply(ops, `кухонная линия ${a.room}`);
+      }
+      return { order: r.order, scoreBefore: Math.round(r.before), scoreAfter: Math.round(r.after), moves: r.moves, devicesMoved: r.devicesMoved, notes: r.notes, applied: a.apply };
+    },
+  },
   { name: "list_knowledge", readOnly: true, description: "База знаний аудита: все правила (id, тема, требование, почему, как исправить, источник, автоматическая ли проверка).", shape: { topic: z.string().optional() }, run: (_s, a) => ({ rules: KB.filter((r) => !a.topic || r.topic.toLowerCase().includes(a.topic.toLowerCase())) }) },
   { name: "drawing_package", readOnly: true, description: "Печатный комплект чертежей для специалиста (HTML-листы с планами, ведомостями, схемой щита, раскладкой плитки). role: electrician | plumber | tiler | doors | all.", shape: { role: z.enum(["electrician", "plumber", "tiler", "doors", "all"]) }, run: (s, a) => ({ html: drawingPackageHtml(s.project, a.role) }) },
   { name: "export_dxf", readOnly: true, description: "Экспорт плана в DXF (слои WALLS, DOORS, WINDOWS, ELECTRIC, PLUMBING, HEATING, CABLES, PIPE_*).", shape: {}, run: (s) => ({ dxf: toDxf(s.project) }) },

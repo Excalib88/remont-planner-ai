@@ -5,6 +5,8 @@ import { inferKind, DEVICE_INFO } from "./devices.js";
 import { polygonArea } from "./geometry.js";
 import { checkProject } from "./norms.js";
 import { devicePos } from "./render2d.js";
+import { ROOM_KB } from "./roomkb.js";
+import { roomRules } from "./roomrules.js";
 
 /** База знаний для аудита («прожарки») планировки. Правило = требование + источник + как исправить; у части правил есть автоматическая проверка геометрии, остальные идут ручным чек-листом.
  *  ВАЖНО: ссылки на своды правил даны на документ целиком; пункты и числа сверяйте с действующей редакцией — они не заменяют проект и согласование. */
@@ -76,11 +78,12 @@ export const KB: KbRule[] = [
   R("VENT-01", "Вентиляция и инженерия", "норма", "warn", "Вентиляция кухни и санузла", "В кухне и санузле вытяжной канал; нельзя перекрывать приточно-вытяжные каналы, оставляйте зазор под дверью/решётку.", "Влага, плесень, нарушение тяги.", "Добавьте вентрешётку, подрез двери.", "СП 60.13330; СП 54.13330", false),
   R("VENT-02", "Вентиляция и инженерия", "практика", "info", "Радиаторы и мебель", "Не закрывайте радиаторы глухими шкафами и длинными шторами; зазор 50–100 мм.", "Теплоотдача падает до 20–30%.", "Сдвиньте мебель.", "Практика", false),
   R("PLUM-01", "Вентиляция и инженерия", "норма", "error", "Диаметр канализации", "Унитаз — 110 мм, остальные приборы — не менее 50 мм; уклон 1–3 см на метр.", "Засоры.", "Пересчитайте трассы.", "СП 30.13330", true),
+  ...ROOM_KB,
 ];
 
 // ---------- геометрия ----------
 const rad = (d: number) => (d * Math.PI) / 180;
-interface Poly { pts: Pt[]; item: Item; kind: string; f: Pt; rx: Pt; w: number; d: number }
+export interface Poly { pts: Pt[]; item: Item; kind: string; f: Pt; rx: Pt; w: number; d: number }
 const rectPoly = (c: Pt, w: number, d: number, ax: Pt, fz: Pt): Pt[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => ({ x: c.x + ax.x * sx! * w / 2 + fz.x * sz! * d / 2, y: c.y + ax.y * sx! * w / 2 + fz.y * sz! * d / 2 }));
 function pip(pt: Pt, poly: Pt[]) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i]!, b = poly[j]!; if (a.y > pt.y !== b.y > pt.y && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; }
 function rayHit(o: Pt, d: Pt, a: Pt, b: Pt): number | null { const ex = b.x - a.x, ey = b.y - a.y, den = d.x * ey - d.y * ex; if (Math.abs(den) < 1e-9) return null; const t = ((a.x - o.x) * ey - (a.y - o.y) * ex) / den, u = ((a.x - o.x) * d.y - (a.y - o.y) * d.x) / den; return t >= 0 && u >= 0 && u <= 1 ? t : null; }
@@ -128,8 +131,10 @@ export function audit(p: Project): Audit {
   const items = p.items.filter((i) => i.stage !== "demolition");
   const { edges, roomOf, polys } = layout(p, items);
   const blockers = (self: Poly) => polys.filter((q) => q !== self && FLOORED(q.item) && !IGNORE.has(q.kind));
-  const clearance = (o: Pt, dir: Pt, self: Poly, max = 1500, skip?: (q: Poly) => boolean): number => {
-    let m = max; const segs: [Pt, Pt][] = [...edges];
+  const clearance = (o: Pt, dir: Pt, self: Poly, max = 1500, skip?: (q: Poly) => boolean, flush = false): number => {
+    let m = max; const segs: [Pt, Pt][] = [...edges], st = { x: o.x + dir.x * 2, y: o.y + dir.y * 2 };
+    if (flush && !roomOf(st)) return 0; // уже в стене
+    if (flush && blockers(self).some((q) => !skip?.(q) && pip(st, q.pts))) return 0; // вплотную сосед: прохода нет вовсе (иначе луч считал бы глубину соседа)
     for (const q of blockers(self)) if (!skip?.(q)) for (let i = 0; i < q.pts.length; i++) segs.push([q.pts[i]!, q.pts[(i + 1) % q.pts.length]!]);
     for (const [a, b] of segs) { const t = rayHit({ x: o.x + dir.x * 2, y: o.y + dir.y * 2 }, dir, a, b); if (t !== null && t < m) m = t; }
     return Math.max(0, m);
@@ -144,6 +149,7 @@ export function audit(p: Project): Audit {
     const rule = need[q.kind]; if (!rule || !FLOORED(q.item) || (q.kind.startsWith("kitchen") && Math.min(q.item.w, q.item.d) < 300) || q.item.stage === "existing" && q.kind === "shaft") continue;
     if (q.kind.startsWith("kitchen") && (q.item.z ?? 0) > 100) continue;
     if (polys.some((t) => t !== q && ["table", "desk"].includes(t.kind) && (q.item.z ?? 0) < 100 && q.item.h < t.item.h && overlaps(t.pts, q.pts))) continue; // тумба и системный блок под столом
+    if (q.kind.startsWith("kitchen") && polys.some((o) => o !== q && o.kind.startsWith("kitchen") && FLOORED(o.item) && pip({ x: q.item.pos.x + q.f.x * (q.d / 2 + 30), y: q.item.pos.y + q.f.y * (q.d / 2 + 30) }, o.pts))) continue; // угловая заглушка: спереди вплотную соседний модуль — это возврат столешницы, а не рабочий фронт
     const c = front(q, q.kind === "desk" || q.kind === "table" ? (x) => small(x) || /системн|монитор|ноутбук|принтер/i.test(x.item.name) : undefined); const [id, min, good] = rule;
     if (c < min) add(id, `${nm(q)}: перед прибором/мебелью свободно ${c} мм, нужно не менее ${min} (комфортно ${good}).`, q.item.id, c < min * 0.7 ? "error" : undefined);
     if (q.kind.startsWith("kitchen") && !doneKitchen.has(q.item.id)) doneKitchen.add(q.item.id);
@@ -223,7 +229,7 @@ export function audit(p: Project): Audit {
     const dirs: [Pt, Pt, number][] = [[q.f, q.rx, q.d / 2], [{ x: -q.f.x, y: -q.f.y }, q.rx, q.d / 2], [q.rx, q.f, q.w / 2], [{ x: -q.rx.x, y: -q.rx.y }, q.f, q.w / 2]];
     const lens = [q.w, q.w, q.d, q.d];
     dirs.forEach(([dir, along, half], k) => {
-      const o0 = { x: q.item.pos.x + dir.x * half, y: q.item.pos.y + dir.y * half }, cs = [-0.3, 0, 0.3].map((s2) => clearance({ x: o0.x + along.x * lens[k]! * s2, y: o0.y + along.y * lens[k]! * s2 }, dir, q, 1500, (x) => small(x) || x.item.h < 300));
+      const o0 = { x: q.item.pos.x + dir.x * half, y: q.item.pos.y + dir.y * half }, cs = [-0.3, 0, 0.3].map((s2) => clearance({ x: o0.x + along.x * lens[k]! * s2, y: o0.y + along.y * lens[k]! * s2 }, dir, q, 1500, (x) => small(x) || x.item.h < 300, true));
       const mid = cs[1]!; if (cs.filter((c) => c > 260 && c < 590).length >= 2 && mid > 260 && mid < 590) add("PASS-05", `«${nm(q)}»: проход рядом ${Math.round(mid)} мм, меньше минимума 600 (щель между предметом и стеной/мебелью).`, q.item.id, mid < 450 ? "warn" : "info");
     });
   }
@@ -300,6 +306,8 @@ export function audit(p: Project): Audit {
       if ((v.x * -d.f.x + v.y * -d.f.y) / dist > 0.85 && dist < 2500) add("ERG-01", `Окно ${o.id} почти точно за монитором: контровой свет и блики; лучше окно сбоку, шторы или жалюзи.`, ch.item.id, "info");
     }
   }
+  // правила по типам комнат: кухня, спальня и детская, санузел, проходимость
+  roomRules(p, { polys, roomOf, add, front });
   // несущие стены
   for (const w of p.walls) if (w.loadBearing === "yes" && w.stage === "demolition") add("SAFE-01", `Стена ${w.id} несущая, но помечена к демонтажу.`, w.id);
   // электрика и сантехника — из существующего набора правил
