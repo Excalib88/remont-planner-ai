@@ -21,16 +21,17 @@ describe("детская ванная: нормальная планировка
   });
   it("унитаз стоит осью ≥350 мм от стены и приборов", () => {
     const p = load(), t = poly(p, "i54"), room = p.rooms.find((r) => r.id === "wcd")!;
-    const left = t.item.pos.x - Math.min(...room.outline!.map((a) => a.x)); expect(left).toBeGreaterThanOrEqual(350);
-    const bath = poly(p, "i52"); expect(Math.min(...bath.pts.map((a) => a.x)) - t.item.pos.x).toBeGreaterThanOrEqual(350);
+    const right = Math.max(...room.outline!.map((a) => a.x)) - t.item.pos.x; expect(right).toBeGreaterThanOrEqual(350);
+    const bath = poly(p, "i52"); expect(t.item.pos.x - Math.max(...bath.pts.map((a) => a.x))).toBeGreaterThanOrEqual(350); // ванна у западной стены
+    const sh = poly(p, "shaft4"); expect(Math.min(...sh.pts.map((a) => a.x)) - t.item.pos.x).toBeGreaterThanOrEqual(350); // шахта ОВ справа
   });
   it("унитаз смотрит в комнату, раковина — от стены, ванна вытянута вдоль стены", () => {
-    const p = load(); expect(poly(p, "i54").f).toMatchObject({ y: 1 }); expect(poly(p, "i53").f).toMatchObject({ x: 1 }); expect(poly(p, "i52").d).toBeLessThan(poly(p, "i52").w);
+    const p = load(); expect(poly(p, "i54").f).toMatchObject({ y: 1 }); expect(poly(p, "i53").f).toMatchObject({ x: -1 }); expect(poly(p, "i52").d).toBeLessThan(poly(p, "i52").w);
   });
   it("розетка для фена не ближе 600 мм к ванне и закрыта защитой (в отдельной группе)", () => {
-    const p = load(), bath = poly(p, "i52"), bx = Math.min(...bath.pts.map((a) => a.x));
-    const d = p.devices.find((x) => x.id === "d29")!, box = fixtureBox(p, d); const x = (d.host as { wall: string }).wall === "w15" ? 4950 : 0;
-    expect(bx - x).toBeGreaterThanOrEqual(600); expect(box ?? null).toBeNull(); // это не сантехприбор
+    const p = load(), bath = poly(p, "i52"), bx = Math.max(...bath.pts.map((a) => a.x));
+    const d = p.devices.find((x) => x.id === "d29")!, box = fixtureBox(p, d); const x = (d.host as { wall: string }).wall === "w3" ? 7320 : 0;
+    expect(x - bx).toBeGreaterThanOrEqual(600); expect(box ?? null).toBeNull(); // это не сантехприбор
   });
   it("у каждого прибора есть холодная вода и канализация, у ванны и раковины ещё горячая", () => {
     const p = load();
@@ -44,9 +45,9 @@ describe("детская ванная: нормальная планировка
       expect(Math.hypot(end.x - b.x, end.y - b.y), pp.id).toBeLessThan(500);
     }
   });
-  it("прибор не сдвинут от своей привязки: ванна на восточной стене, унитаз на северной, раковина на западной", () => {
+  it("прибор не сдвинут от своей привязки: ванна на западной стене, унитаз на северной, раковина на восточной", () => {
     const p = load(), hw = (id: string) => (p.devices.find((d) => d.id === id)!.host as { wall: string }).wall;
-    expect([hw("f5"), hw("f7"), hw("f6")]).toEqual(["w3", "w10", "w15"]);
+    expect([hw("f5"), hw("f7"), hw("f6")]).toEqual(["w15", "w10", "w3"]);
   });
   it("сдвинули унитаз к ванне ближе 600 мм — правило WC-03 ловит", () => {
     const p = load(); p.items.find((i) => i.id === "i54")!.pos.x = 6300;
