@@ -21,7 +21,7 @@ describe("аудит демо-квартиры (регрессия по прав
     const v = { x: tv.pos.x - sofa.item.pos.x, y: tv.pos.y - sofa.item.pos.y }, l = Math.hypot(v.x, v.y);
     expect((v.x * sofa.f.x + v.y * sofa.f.y) / l).toBeGreaterThan(0.9);
     expect(ids(audit(p).findings, "SOFA-02")).toEqual([]);
-    delete item(p, "i10").faceTo;
+    delete item(p, "i10").faceTo; item(p, "i10").pos = { x: 3000, y: 3900 }; // без faceTo лицо — от ближайшей стены, у южной стены диван смотрит на север, мимо ТВ
     expect(ids(audit(p).findings, "SOFA-02").length).toBe(1);
   });
 

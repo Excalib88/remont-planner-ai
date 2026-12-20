@@ -1,21 +1,47 @@
 // Применяет к проекту решатели: двери, расстановка спален, кухонная линия; перекладывает трубы и кабели.
 // tsx scripts/apply-design.ts <project.json> [--write]
 import { readFileSync, writeFileSync } from "node:fs";
-import { renderPlanSvg, Project, optimizeDoors, solveRoom, optimizeKitchenRun, routePipes, routeCircuit, audit, type Item } from "@rpai/core";
+import { renderPlanSvg, Project, optimizeDoors, solveRoom, routePipes, routeCircuit, audit, type Item } from "@rpai/core";
 const file = process.argv[2] ?? "examples/kv337/project.json", write = process.argv.includes("--write");
 const raw = JSON.parse(readFileSync(file, "utf-8")); let p = Project.parse(raw); const orig = p;
 const log = (s: string) => console.log(s);
 
-// 1) кухня: углу нужна заглушка 350 (плита не ближе 300 мм к углу), посудомойка узкая 450 — иначе в 3,9 м линии не уместить рабочие зоны
 const patchItem = (id: string, f: (i: Item) => Item) => { p = { ...p, items: p.items.map((i) => (i.id === id ? f(i) : i)) }; };
-patchItem("i31", (i) => ({ ...i, d: 350, pos: { ...i.pos, y: 175 } })); patchItem("i24", (i) => ({ ...i, d: 350, pos: { ...i.pos, y: 175 } }));
-patchItem("i22", (i) => ({ ...i, d: 450 })); patchItem("i73", (i) => ({ ...i, d: 450 }));
-const k = optimizeKitchenRun(p, "kg"); p = k.project; log(`кухня: ${k.order.join(" → ")}; штраф ${k.before.toFixed(0)} → ${k.after.toFixed(0)}`);
-// 2) расстановка комнат
-// ===== Кухня-гостиная: обеденная группа ушла из прохода =====
-// стол вдоль оси Y между диваном и южным коридором: с запада к кухне остаётся 900 мм, с востока 1090 мм к двери и входу, с юга 940 мм
 const setP = (id: string, x: number, y: number, rot: number, faceTo?: { x: number; y: number }) => patchItem(id, (i) => ({ ...i, pos: { x, y }, rot, ...(faceTo ? { faceTo } : {}) }));
-setP("i14", 2420, 2650, 90); setP("i15", 1810, 2380, 0); setP("i17", 1810, 2920, 0); setP("i16", 3030, 2380, 0); setP("i18", 3030, 2920, 0);
+const setD = (id: string, host: object) => { p = { ...p, devices: p.devices.map((d) => (d.id === id ? { ...d, host: { ...(d.host as object), ...host } as typeof d.host } : d)) }; };
+// ===== Кухня-гостиная: угловая кухня (как на исходной планировке), ТВ на западной стене, диван у восточной =====
+// западная нитка (стена x=0, лицом на восток): угол, мойка, ПММ, рабочая зона, колонна с духовкой; южная нитка (y=4190, лицом на север): плита, рабочая зона, холодильник
+patchItem("i31", (i) => ({ ...i, name: "Угловой модуль", w: 600, d: 600 })); setP("i31", 300, 3890, 0, { x: 1500, y: 2700 });
+patchItem("i22", (i) => ({ ...i, d: 450 })); patchItem("i73", (i) => ({ ...i, d: 450 }));
+setP("i21", 300, 3290, 0); setP("i22", 300, 2765, 0); setP("i20", 300, 2215, 0);
+for (const id of ["i27", "i28", "i29", "i30"]) setP(id, 300, 1590, 0);
+setP("i74", 175, 3290, 0); setP("i73", 175, 2765, 0); setP("i26", 175, 2215, 0); setP("i24", 175, 4015, 0);
+const N = (x: number) => ({ x, y: 3000 });
+setP("i19", 1400, 3890, 90, N(1400)); patchItem("i23", (i) => ({ ...i, w: 700, d: 920 })); setP("i23", 2510, 3840, 90, N(2510));
+if (!p.items.some((i) => i.id === "i95")) p = { ...p, items: [...p.items, { ...p.items.find((i) => i.id === "i20")!, id: "i95", name: "Рабочая зона 2" }] };
+if (!p.items.some((i) => i.id === "i96")) p = { ...p, items: [...p.items, { ...p.items.find((i) => i.id === "i20")!, id: "i96", name: "Б-350" }] };
+patchItem("i96", (i) => ({ ...i, d: 350, name: "Б-350" })); setP("i96", 1875, 3890, 90, N(1875));
+patchItem("i95", (i) => ({ ...i, d: 500 })); setP("i95", 850, 3890, 90, N(850));
+setP("i25", 1400, 4015, 90, N(1400)); setP("i75", 1400, 3950, 90, N(1400)); setP("i76", 2510, 3890, 90, N(2510));
+// розетки и приборы переехали вместе с мебелью
+const W2 = (id: string, offset: number, z?: number) => setD(id, { wall: "w2", offset, ...(z !== undefined ? { z } : {}) }), W9 = (id: string, offset: number, z?: number) => setD(id, { wall: "w9", offset, ...(z !== undefined ? { z } : {}) });
+W9("d1", 2250, 300); W2("d2", 1590, 300); W2("d3", 1590, 1950); W2("d4", 2300, 300); W9("d5", 900, 150); W9("d6", 900, 2350); W2("d7", 2200, 1100); W2("d8", 2765, 1100); W2("d9", 2200, 2300);
+setD("f8", { wall: "w2", offset: 3290, z: 300 }); setD("f9", { wall: "w2", offset: 2765, z: 300 });
+setD("d16", { wall: "w8", offset: 3450 }); setD("d17", { wall: "w8", offset: 3050 }); setD("d18", { wall: "w8", offset: 3250 }); setD("d10", { wall: "w8", offset: 1450, z: 1100 });
+setD("d11", { wall: "w2", offset: 300, z: 1200 }); setD("d12", { wall: "w2", offset: 900, z: 1200 }); setD("d13", { wall: "w2", offset: 1265, z: 300 });
+// ТВ на западной стене (тумба 1200 мм), диван спинкой к восточной стене лицом к ТВ, обеденный стол 1500×900 у окон
+patchItem("i12", (i) => ({ ...i, d: 1200 })); setP("i12", 200, 640, 0); setP("i13", 30, 640, 0);
+setP("i10", 3780, 1100, 90, { x: 0, y: 1100 }); p = { ...p, items: p.items.filter((i) => i.id !== "i11") }; // журнальный столик перед ТВ убран по просьбе
+patchItem("i14", (i) => ({ ...i, w: 1500, d: 900 })); setP("i14", 1800, 650, 0); setP("i15", 1750, 1330, 0); setP("i16", 2350, 1330, 0); setP("i17", 900, 650, 0); setP("i18", 2750, 650, 0);
+// ===== Санузел мастер-спальни: как на исходной схеме (шахта К/ОВ вдоль северной стены, унитаз слева, раковина под шахтой), но с ванной вместо душа =====
+patchItem("shaft1", (i) => ({ ...i, w: 700, d: 400 })); setP("shaft1", 350, 4510, 0);
+patchItem("i48", (i) => ({ ...i, w: 1700, d: 750 })); setP("i48", 2495, 5160, 90);
+setP("i49", 1090, 4535, 0, { x: 1090, y: 5800 }); setP("i50", 325, 5170, 270, { x: 1500, y: 5170 }); setP("i51", 300, 6130, 0, { x: 1500, y: 6130 });
+if (!p.items.some((i) => i.id === "i97")) p = { ...p, items: [...p.items, { ...p.items.find((i) => i.id === "i47")!, id: "i97", name: "Зеркало", pos: { x: 1090, y: 4335 }, w: 600, d: 40, h: 800, z: 1100, rot: 0 }] };
+setD("f1", { wall: "w12", offset: 600, z: 300 }); setD("f2", { wall: "w2", offset: 5170, z: 300 }); setD("f3", { wall: "w9", offset: 590, z: 300 }); setD("f4", { wall: "w13", offset: 300, z: 300 });
+setD("d25", { wall: "w9", offset: 590, z: 2050 }); setD("d26", { wall: "w13", offset: 1800, z: 1000 }); setD("d27", { wall: "w13", offset: 300, z: 1000 });
+const k = { devicesMoved: ["f8", "f9", "f1", "f2", "f3", "f4"] };
+// 2) расстановка комнат
 // ===== Спальня Артура: кровать у восточной стены, ТВ напротив, шкаф-угол, рабочий стол от подоконника в угловой шкаф =====
 setP("i37", 5150, 9250, 0, { x: 5150, y: 10500 }); setP("i38", 4350, 8455, 0); setP("i4", 3280, 10850, 270, { x: 4280, y: 10850 }); patchItem("i4", (i) => ({ ...i, w: 1200 }));
 setP("i39", 3180, 10050, 0); // тумба у ТВ
